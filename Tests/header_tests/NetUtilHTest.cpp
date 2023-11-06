@@ -2,7 +2,7 @@
 #include "NetUtil.h"
 
 namespace {
-	TEST(NetUtil, headerCompiles) {
+	TEST(HeaderTest, NetUtilCompiles) {
 		EXPECT_TRUE(true);
 	}
 }
