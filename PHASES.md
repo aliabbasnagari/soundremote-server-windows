@@ -147,10 +147,12 @@ Goal: one codebase builds on all three OSes with the same source tree.
 > Step 4 is already satisfied in substance: `CoInitializeEx` appears only in
 > `AudioCapture.cpp`/`AudioUtil.cpp` (Windows-only TUs); no shared startup code touches COM.
 > Formal confinement to `platform/win` happens with the Phase 3 reorg.
-> Step 5 deferred to Phase 3: the HRESULT-flavored handling (`throwOnError`/`exitOnError`/
-> `processError`, `Location`) lives only in Windows-only TUs today; the `platform::Error`
-> scheme lands with the soxr/capture backend rework, along with decoupling `NetUtil.h` from
-> `AudioUtil.h` (move `Audio::Compression` + Opus constants to a portable header).
+> Step 5 partially done: `Audio::Compression` + the `Audio::Opus` constants moved out of the
+> Windows-only `AudioUtil.h` into zero-dependency `portable/AudioCodec.h`, so `NetUtil.h`
+> and `Clients.h` no longer pull in `mmdeviceapi.h` (they remain non-portable only via the
+> asio includes in `NetDefines.h`, which Phase 6/D5 resolves). The HRESULT-flavored handling
+> (`throwOnError`/`exitOnError`/`processError`, `Location`) still lives in Windows-only TUs;
+> the `platform::Error` scheme lands with the Phase 3 soxr/capture backend rework.
 > Step 6: the portable mechanism is already defined - `IDeviceEvents` (step 1) replaces the
 > three device `WM_APP` messages, including the heap-allocated-wstring-via-LPARAM pattern.
 > Rewiring `DeviceEventListener` (COM), `UpdateChecker` (UPDATE_CHECK) and the
