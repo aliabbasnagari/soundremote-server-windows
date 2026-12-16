@@ -4,9 +4,9 @@
 #include <string>
 #include <vector>
 
-#include "audio/AudioUtil.h"
 #include "domain/Keystroke.h"
 #include "NetDefines.h"
+#include "portable/AudioCodec.h"
 
 namespace Net {
 	/// <summary>

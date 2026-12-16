@@ -7,8 +7,8 @@
 #include <shared_mutex>
 #include <unordered_map>
 
-#include "audio/AudioUtil.h"
 #include "network/NetDefines.h"
+#include "portable/AudioCodec.h"
 
 struct ClientInfo;
 
