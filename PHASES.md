@@ -133,8 +133,14 @@ Goal: one codebase builds on all three OSes with the same source tree.
 > Status: Started. Decision: the portable/ + platform/ directory reorg is deferred to
 > Phase 3 (when platform backends force splitting the mixed files); Phase 2 de-Windowsifies
 > shared code in place, and new interface headers land under SoundRemote/portable/ from day one.
-> Steps done so far: step 2 (portable getLocalAddresses via getifaddrs behind #ifdef) and
-> step 7 (CMake-generated version.h).
+> Steps done so far: step 1 (interfaces `IAudioCaptureBackend`/`IDeviceEvents`,
+> `IResampler`, `IKeystrokeInjector`, `IHttpFetcher`, `IMessageBox` under
+> `SoundRemote/portable/`, plus portable `Audio::Format` moved out of the Windows-only
+> `AudioUtil.h` into `portable/AudioFormat.h`; compile-checked by a new header test on
+> Windows and by the non-Windows stub build), step 2 (portable getLocalAddresses via
+> getifaddrs behind #ifdef), and step 7 (CMake-generated version.h).
+> Note: `IFileDialog` intentionally not defined - the UI has no file dialogs and
+> wxWidgets (Phase 5) covers them.
 
 Goal: define the interfaces every platform implements, and de-Windowsify shared code.
 
