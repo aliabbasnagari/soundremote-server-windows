@@ -1,9 +1,17 @@
 #include "NetUtil.h"
 
+#ifdef _WIN32
 #include <iphlpapi.h>
 #include <WS2tcpip.h>
+#else
+#include <arpa/inet.h>
+#include <ifaddrs.h>
+#include <sys/socket.h>
+#endif
 
 #include <cassert>
+#include <cstring>
+#include <memory>
 
 namespace {
 	uint32_t readUInt32B(const std::span<char>& data, size_t offset) {
@@ -77,6 +85,7 @@ namespace {
 	}
 };
 
+#ifdef _WIN32
 std::forward_list<std::wstring> Net::getLocalAddresses() {
 	// Allocate MIB_IPADDRTABLE
 	std::vector<char> buffer{ sizeof(MIB_IPADDRTABLE) };
@@ -108,6 +117,34 @@ std::forward_list<std::wstring> Net::getLocalAddresses() {
 	}
 	return result;
 }
+#else
+std::forward_list<std::wstring> Net::getLocalAddresses() {
+	ifaddrs* interfaces = nullptr;
+	if (0 != getifaddrs(&interfaces)) {
+		return {};
+	}
+	std::unique_ptr<ifaddrs, void (*)(ifaddrs*)> guard{ interfaces, freeifaddrs };
+
+	std::forward_list<std::wstring> result;
+	for (const ifaddrs* iface = interfaces; iface != nullptr; iface = iface->ifa_next) {
+		if (iface->ifa_addr == nullptr || iface->ifa_addr->sa_family != AF_INET) {
+			continue;
+		}
+		char addr[INET_ADDRSTRLEN] = {};
+		const auto* sa = reinterpret_cast<const sockaddr_in*>(iface->ifa_addr);
+		if (inet_ntop(AF_INET, &sa->sin_addr, addr, sizeof(addr)) == nullptr) {
+			continue;
+		}
+		std::wstring wide;
+		wide.reserve(std::strlen(addr));
+		for (const char* p = addr; *p != '\0'; ++p) {
+			wide.push_back(static_cast<wchar_t>(static_cast<unsigned char>(*p)));
+		}
+		result.push_front(wide);
+	}
+	return result;
+}
+#endif
 
 std::optional<Audio::Compression> Net::compressionFromNetworkValue(
 	Net::Packet::CompressionType compression) {
