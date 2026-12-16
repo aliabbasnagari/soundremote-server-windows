@@ -3,6 +3,8 @@
 #include <regex>
 #include <string>
 
+#include "portable/IMessageBox.h"
+
 enum class ErrorCode {
     REMOVE_CAPTURE_PIPE_CLIENTS_LISTENER = 1,
 };
@@ -14,6 +16,13 @@ struct Util {
     };
 
     static void setMainWindow(void* mainWindowHWND);
+
+    /// <summary>
+    /// Sets the message box implementation used by showError, showErrorW and showInfo.
+    /// Passing nullptr restores the platform default: Win32 message boxes on Windows,
+    /// a no-op on other platforms (until Phase 5 wires UI-framework dialogs).
+    /// </summary>
+    static void setMessageBox(IMessageBox* messageBox);
 
     /// <summary>
     /// Shows an error message box with the given text.
@@ -64,7 +73,7 @@ struct Util {
     static int isNewerVersion(const std::string& current, const std::string& latest);
 
 private:
-    static void* mainWindow_;
+    static IMessageBox* messageBox_;
     static const std::regex versionRegex_;
 };
 
