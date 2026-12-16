@@ -74,27 +74,24 @@ VK codes. For cross-platform we must define a platform-independent key set. Opti
 
 ---
 
-## Phase 1 — Build System: MSBuild → CMake (est. 1–2 days) — 🔄 IN PROGRESS
+## Phase 1 — Build System: MSBuild → CMake (est. 1–2 days) — ✅ COMPLETE
 
-> Status: `cross-platform` branch created from `main`. Added: top-level `CMakeLists.txt`
-> (Windows: `soundremote_core` static lib + `SoundRemote` exe + gtest-based `Tests` target;
-> Linux/macOS: stub exe via `SoundRemote/platform/StubMain.cpp`), `CMakePresets.json`
-> (windows-x64 / linux-gcc / linux-clang / macos), `gtest` added to the vcpkg manifest,
-> `.gitignore` entries for out-of-source builds, and the `cmake.yml` CI matrix
-> (build-only on all legs + tests/artifact on Windows).
-> Linux stub configure+build verified locally (WSL, CMake 4.2 / GCC 15), and all
-> `find_package` wiring (`Boost::boost`, `Opus::opus`, `SimpleIni::SimpleIni`,
-> `GTest::gmock_main`) verified against a real vcpkg install (compile+link+run smoke test).
-> Remaining for the Phase 1 checkpoint: first CI run green on all four matrix legs, and a
-> local Windows CMake build + `ctest` pass on the VS2022 machine.
+> Status: Complete. CI matrix green on all four legs (Windows/MSVC, Linux GCC, Linux
+> Clang, macOS); `Tests` pass on Windows via CMake (ctest); Windows exe uploaded as
+> artifact. Landed on `cross-platform`: `CMakeLists.txt` (soundremote_core static lib +
+> SoundRemote exe + gtest-based Tests target; non-Windows stub), `CMakePresets.json`,
+> `gtest` in the vcpkg manifest, `SoundRemote/platform/StubMain.cpp`,
+> `.github/workflows/cmake.yml`.
 > Notes:
 > - Per the "VS build untouched until Phase 2" decision, sources were NOT moved into
->   portable/ + platform/win yet — CMake compiles the existing layout as-is; the
->   directory reorg happens in Phase 2.
+>   portable/ + platform/win yet — CMake compiles the existing layout as-is.
 > - soxr / wxWidgets / Boost.Beast are intentionally NOT in vcpkg.json yet; each is added
 >   in the phase that first uses it (keeps Phase 1 CI lean).
 > - vcpkg uses default dynamic triplets (x64-windows etc.) for dev/CI; static linkage /
 >   packaging is a Phase 7 decision.
+> - CI Windows leg compiles with the VS2026 toolset (windows-latest image no longer ships
+>   VS2022; separate `windows-x64-ci` preset). The local `windows-x64` preset (VS2022)
+>   has not been run on the dev machine yet — recommended sanity check, non-blocking.
 
 Goal: one codebase builds on all three OSes with the same source tree.
 
@@ -131,7 +128,13 @@ Goal: one codebase builds on all three OSes with the same source tree.
 
 ---
 
-## Phase 2 — Platform Abstraction Layer + Portable Cleanup (est. 2–3 days)
+## Phase 2 — Platform Abstraction Layer + Portable Cleanup (est. 2–3 days) — 🔄 IN PROGRESS
+
+> Status: Started. Decision: the portable/ + platform/ directory reorg is deferred to
+> Phase 3 (when platform backends force splitting the mixed files); Phase 2 de-Windowsifies
+> shared code in place, and new interface headers land under SoundRemote/portable/ from day one.
+> Steps done so far: step 2 (portable getLocalAddresses via getifaddrs behind #ifdef) and
+> step 7 (CMake-generated version.h).
 
 Goal: define the interfaces every platform implements, and de-Windowsify shared code.
 
