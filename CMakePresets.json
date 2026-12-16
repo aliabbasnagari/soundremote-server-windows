@@ -17,9 +17,20 @@
 		{
 			"name": "windows-x64",
 			"inherits": "base",
-			"displayName": "Windows x64 (MSVC, Visual Studio)",
-			"generator": "Visual Studio",
+			"displayName": "Windows x64 (MSVC, Visual Studio 2022)",
+			"generator": "Visual Studio 17 2022",
 			"architecture": "x64",
+			"condition": {
+				"type": "equals",
+				"lhs": "${hostSystemName}",
+				"rhs": "Windows"
+			}
+		},
+		{
+			"name": "windows-x64-ci",
+			"inherits": "windows-x64",
+			"displayName": "Windows x64 (MSVC, Visual Studio 2026 - CI)",
+			"generator": "Visual Studio 18 2026",
 			"condition": {
 				"type": "equals",
 				"lhs": "${hostSystemName}",
@@ -75,6 +86,11 @@
 			"configuration": "Release"
 		},
 		{
+			"name": "windows-x64-ci",
+			"configurePreset": "windows-x64-ci",
+			"configuration": "Release"
+		},
+		{
 			"name": "linux-gcc",
 			"configurePreset": "linux-gcc"
 		},
@@ -91,6 +107,14 @@
 		{
 			"name": "windows-x64",
 			"configurePreset": "windows-x64",
+			"configuration": "Release",
+			"output": {
+				"outputOnFailure": true
+			}
+		},
+		{
+			"name": "windows-x64-ci",
+			"configurePreset": "windows-x64-ci",
 			"configuration": "Release",
 			"output": {
 				"outputOnFailure": true

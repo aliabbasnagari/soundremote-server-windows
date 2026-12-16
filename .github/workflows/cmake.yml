@@ -23,7 +23,7 @@ jobs:
         include:
           - name: Windows x64 (MSVC)
             os: windows-latest
-            preset: windows-x64
+            preset: windows-x64-ci
             run-tests: true
           - name: Linux x64 (GCC)
             os: ubuntu-latest
@@ -66,11 +66,11 @@ jobs:
 
       - name: Test
         if: matrix.run-tests
-        run: ctest --preset windows-x64
+        run: ctest --preset windows-x64-ci
 
       - name: Upload Windows artifact
         if: matrix.run-tests
         uses: actions/upload-artifact@v4
         with:
           name: SoundRemote-windows-x64
-          path: out/build/windows-x64/Release/SoundRemote.exe
+          path: out/build/windows-x64-ci/Release/SoundRemote.exe
