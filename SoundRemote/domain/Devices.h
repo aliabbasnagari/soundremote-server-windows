@@ -6,7 +6,7 @@
 #include <list>
 #include <optional>
 
-#include "audio/EndpointDevice.h"
+#include "portable/EndpointDevice.h"
 #include "ui/DeviceUIState.h"
 
 class Devices {

@@ -1,5 +1,5 @@
 #include "../pch.h"
-#include "audio/AudioCapture.h"
+#include "platform/win/AudioCapture.h"
 
 namespace {
 	TEST(HeaderTest, AudioCaptureCompiles) {

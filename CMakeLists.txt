@@ -65,10 +65,10 @@ if(WIN32)
 
 	add_executable(SoundRemote WIN32
 		SoundRemote/SoundRemoteApp.cpp
-		SoundRemote/audio/AudioCapture.cpp
-		SoundRemote/audio/AudioResampler.cpp
+		SoundRemote/platform/win/AudioCapture.cpp
+		SoundRemote/platform/win/AudioResampler.cpp
 		SoundRemote/audio/CapturePipe.cpp
-		SoundRemote/audio/DeviceEventListener.cpp
+		SoundRemote/platform/win/DeviceEventListener.cpp
 		SoundRemote/network/Server.cpp
 		SoundRemote/network/UpdateChecker.cpp
 		SoundRemote/ui/Controls.cpp

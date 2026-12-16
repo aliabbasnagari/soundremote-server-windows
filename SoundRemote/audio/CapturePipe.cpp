@@ -3,8 +3,8 @@
 #include <coroutine>
 #include <unordered_set>
 
-#include "AudioCapture.h"
-#include "AudioResampler.h"
+#include "platform/win/AudioCapture.h"
+#include "platform/win/AudioResampler.h"
 #include "AudioUtil.h"
 #include "common/Util.h"
 #include "domain/Clients.h"

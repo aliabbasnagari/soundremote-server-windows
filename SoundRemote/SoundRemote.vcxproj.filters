@@ -43,6 +43,15 @@
     <Filter Include="Source Files\Domain">
       <UniqueIdentifier>{30662447-749d-4ebe-82ec-31fe3f487b2c}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Header Files\Platform">
+      <UniqueIdentifier>{8f3bd69f-d71b-4c4b-8d2c-a53489d73d34}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Platform">
+      <UniqueIdentifier>{16dc9c2d-20ee-465b-baff-157e48c463df}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\Portable">
+      <UniqueIdentifier>{a8626533-fbc5-4aff-bd2c-3ebbd6ff9b95}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="framework.h">
@@ -66,25 +75,13 @@
     <ClInclude Include="ui\resources\resource.h">
       <Filter>Resource Files</Filter>
     </ClInclude>
-    <ClInclude Include="audio\AudioCapture.h">
-      <Filter>Header Files\Audio</Filter>
-    </ClInclude>
-    <ClInclude Include="audio\AudioResampler.h">
-      <Filter>Header Files\Audio</Filter>
-    </ClInclude>
     <ClInclude Include="audio\AudioUtil.h">
       <Filter>Header Files\Audio</Filter>
     </ClInclude>
     <ClInclude Include="audio\CapturePipe.h">
       <Filter>Header Files\Audio</Filter>
     </ClInclude>
-    <ClInclude Include="audio\DeviceEventListener.h">
-      <Filter>Header Files\Audio</Filter>
-    </ClInclude>
     <ClInclude Include="audio\EncoderOpus.h">
-      <Filter>Header Files\Audio</Filter>
-    </ClInclude>
-    <ClInclude Include="audio\EndpointDevice.h">
       <Filter>Header Files\Audio</Filter>
     </ClInclude>
     <ClInclude Include="network\NetDefines.h">
@@ -98,6 +95,18 @@
     </ClInclude>
     <ClInclude Include="network\UpdateChecker.h">
       <Filter>Header Files\Network</Filter>
+    </ClInclude>
+    <ClInclude Include="platform\win\AudioCapture.h">
+      <Filter>Header Files\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="platform\win\AudioResampler.h">
+      <Filter>Header Files\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="platform\win\DeviceEventListener.h">
+      <Filter>Header Files\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="portable\EndpointDevice.h">
+      <Filter>Header Files\Portable</Filter>
     </ClInclude>
     <ClInclude Include="common\Util.h">
       <Filter>Header Files\Common</Filter>
@@ -125,19 +134,10 @@
     <ClCompile Include="ui\Controls.cpp">
       <Filter>Source Files\UI</Filter>
     </ClCompile>
-    <ClCompile Include="audio\AudioCapture.cpp">
-      <Filter>Source Files\Audio</Filter>
-    </ClCompile>
-    <ClCompile Include="audio\AudioResampler.cpp">
-      <Filter>Source Files\Audio</Filter>
-    </ClCompile>
     <ClCompile Include="audio\AudioUtil.cpp">
       <Filter>Source Files\Audio</Filter>
     </ClCompile>
     <ClCompile Include="audio\CapturePipe.cpp">
-      <Filter>Source Files\Audio</Filter>
-    </ClCompile>
-    <ClCompile Include="audio\DeviceEventListener.cpp">
       <Filter>Source Files\Audio</Filter>
     </ClCompile>
     <ClCompile Include="audio\EncoderOpus.cpp">
@@ -151,6 +151,15 @@
     </ClCompile>
     <ClCompile Include="network\UpdateChecker.cpp">
       <Filter>Source Files\Network</Filter>
+    </ClCompile>
+    <ClCompile Include="platform\win\AudioCapture.cpp">
+      <Filter>Source Files\Platform</Filter>
+    </ClCompile>
+    <ClCompile Include="platform\win\AudioResampler.cpp">
+      <Filter>Source Files\Platform</Filter>
+    </ClCompile>
+    <ClCompile Include="platform\win\DeviceEventListener.cpp">
+      <Filter>Source Files\Platform</Filter>
     </ClCompile>
     <ClCompile Include="common\Util.cpp">
       <Filter>Source Files\Common</Filter>

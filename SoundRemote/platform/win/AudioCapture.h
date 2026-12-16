@@ -11,7 +11,7 @@
 
 #include <boost/asio/io_context.hpp>
 
-#include "AudioUtil.h"
+#include "audio/AudioUtil.h"
 
 struct IAudioCaptureClient;
 struct IAudioClient;
