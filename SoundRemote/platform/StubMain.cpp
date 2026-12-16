@@ -2,6 +2,7 @@
 
 #include <version.h>
 
+#include "common/Util.h"
 #include "portable/IAudioCaptureBackend.h"
 #include "portable/IHttpFetcher.h"
 #include "portable/IKeystrokeInjector.h"

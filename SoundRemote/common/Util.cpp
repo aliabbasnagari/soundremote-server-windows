@@ -1,28 +1,89 @@
 #include "Util.h"
 
-#include <Windows.h>
-
 #include <sstream>
 #include <stdexcept>
 
-void* Util::mainWindow_ = nullptr;
+#ifdef _WIN32
+#include <Windows.h>
+#endif
+
+namespace {
+#ifdef _WIN32
+	class Win32MessageBox final : public IMessageBox {
+	public:
+		void setOwner(void* mainWindowHWND) {
+			owner_ = reinterpret_cast<HWND>(mainWindowHWND);
+		}
+
+		void showError(const std::wstring& text) override {
+			MessageBoxW(owner_, text.c_str(), L"Error", MB_ICONERROR | MB_OK);
+		}
+
+		void showInfo(const std::wstring& text, const std::wstring& caption) override {
+			MessageBoxW(owner_, text.c_str(), caption.c_str(), MB_ICONINFORMATION | MB_OK);
+		}
+
+	private:
+		HWND owner_ = nullptr;
+	};
+
+	Win32MessageBox win32MessageBox;
+
+	IMessageBox* const platformMessageBox = &win32MessageBox;
+#else
+	struct NoOpMessageBox final : public IMessageBox {
+		void showError(const std::wstring&) override { }
+		void showInfo(const std::wstring&, const std::wstring&) override { }
+	};
+
+	NoOpMessageBox noOpMessageBox;
+
+	IMessageBox* const platformMessageBox = &noOpMessageBox;
+#endif
+}
+
+IMessageBox* Util::messageBox_ = platformMessageBox;
+
 const std::regex Util::versionRegex_{ "(\\d+)\\.(\\d+)\\.(\\d+)\\.?(\\d+)?" };
 
 void Util::setMainWindow(void* mainWindowHWND) {
-    mainWindow_ = mainWindowHWND;
+#ifdef _WIN32
+	win32MessageBox.setOwner(mainWindowHWND);
+#else
+	(void)mainWindowHWND;
+#endif
+}
+
+void Util::setMessageBox(IMessageBox* messageBox) {
+	messageBox_ = messageBox != nullptr ? messageBox : platformMessageBox;
 }
 
 void Util::showError(const std::string& text) {
-    MessageBoxA(reinterpret_cast<HWND>(mainWindow_), text.c_str(), "Error", MB_ICONERROR | MB_OK);
+#ifdef _WIN32
+	// Preserve the ANSI behavior of the original MessageBoxA-based implementation.
+	const int length = MultiByteToWideChar(CP_ACP, 0, text.c_str(), -1, nullptr, 0);
+	std::wstring wide;
+	if (length > 1) {
+		wide.resize(static_cast<size_t>(length - 1));
+		MultiByteToWideChar(CP_ACP, 0, text.c_str(), -1, wide.data(), length);
+	}
+	messageBox_->showError(wide);
+#else
+	std::wstring wide;
+	wide.reserve(text.size());
+	for (const char c : text) {
+		wide.push_back(static_cast<wchar_t>(static_cast<unsigned char>(c)));
+	}
+	messageBox_->showError(wide);
+#endif
 }
 
 void Util::showErrorW(const std::wstring& text) {
-    MessageBoxW(reinterpret_cast<HWND>(mainWindow_), text.c_str(), L"Error", MB_ICONERROR | MB_OK);
+	messageBox_->showError(text);
 }
 
 void Util::showInfo(const std::wstring& text, const std::wstring& caption) {
-    MessageBoxW(reinterpret_cast<HWND>(mainWindow_), text.c_str(), caption.c_str(),
-        MB_ICONINFORMATION | MB_OK);
+	messageBox_->showInfo(text, caption);
 }
 
 std::string Util::makeAppErrorText(const std::string& where, const std::string& what) {

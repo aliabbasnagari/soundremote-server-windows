@@ -138,7 +138,24 @@ Goal: one codebase builds on all three OSes with the same source tree.
 > `SoundRemote/portable/`, plus portable `Audio::Format` moved out of the Windows-only
 > `AudioUtil.h` into `portable/AudioFormat.h`; compile-checked by a new header test on
 > Windows and by the non-Windows stub build), step 2 (portable getLocalAddresses via
-> getifaddrs behind #ifdef), and step 7 (CMake-generated version.h).
+> getifaddrs behind #ifdef), step 3 (`Util` delegates showError/showInfo to an injectable
+> `IMessageBox`: Win32 default on Windows - behavior-identical to the old MessageBoxA/W
+> calls including the ANSI conversion for `showError(const std::string&)` - no-op default
+> elsewhere; `Util::setMessageBox()` is the Phase 5 injection point; new behavior test in
+> `UtilTest`; `Util.h` is now Windows-free and compile-checked by the stub build), and
+> step 7 (CMake-generated version.h).
+> Step 4 is already satisfied in substance: `CoInitializeEx` appears only in
+> `AudioCapture.cpp`/`AudioUtil.cpp` (Windows-only TUs); no shared startup code touches COM.
+> Formal confinement to `platform/win` happens with the Phase 3 reorg.
+> Step 5 deferred to Phase 3: the HRESULT-flavored handling (`throwOnError`/`exitOnError`/
+> `processError`, `Location`) lives only in Windows-only TUs today; the `platform::Error`
+> scheme lands with the soxr/capture backend rework, along with decoupling `NetUtil.h` from
+> `AudioUtil.h` (move `Audio::Compression` + Opus constants to a portable header).
+> Step 6: the portable mechanism is already defined - `IDeviceEvents` (step 1) replaces the
+> three device `WM_APP` messages, including the heap-allocated-wstring-via-LPARAM pattern.
+> Rewiring `DeviceEventListener` (COM), `UpdateChecker` (UPDATE_CHECK) and the
+> `SoundRemoteApp` WndProc requires UI-thread marshalling, so it lands in Phase 5 with the
+> UI framework; a standalone event bus built now would be thrown away there.
 > Note: `IFileDialog` intentionally not defined - the UI has no file dialogs and
 > wxWidgets (Phase 5) covers them.
 

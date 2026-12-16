@@ -1,12 +1,36 @@
 #include "pch.h"
 #include "common/Util.h"
 
+#include "portable/IMessageBox.h"
+
 namespace {
 	struct VersionParams {
 		std::string current;
 		std::string latest;
 		int expected;
 	};
+
+	class MockMessageBox : public IMessageBox {
+	public:
+		MOCK_METHOD(void, showError, (const std::wstring& text), (override));
+		MOCK_METHOD(void, showInfo, (const std::wstring& text, const std::wstring& caption), (override));
+	};
+
+	TEST(UtilTest, RoutesMessagesThroughInjectedMessageBox) {
+		MockMessageBox messageBox;
+		Util::setMessageBox(&messageBox);
+
+		::testing::InSequence sequence;
+		EXPECT_CALL(messageBox, showError(L"error"));
+		EXPECT_CALL(messageBox, showError(L"error-wide"));
+		EXPECT_CALL(messageBox, showInfo(L"info", L"caption"));
+
+		Util::showError("error");
+		Util::showErrorW(L"error-wide");
+		Util::showInfo(L"info", L"caption");
+
+		Util::setMessageBox(nullptr);
+	}
 
 	class IsNewerVersion : public testing::TestWithParam<VersionParams> {
 	public:	
