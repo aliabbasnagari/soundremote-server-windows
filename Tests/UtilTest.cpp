@@ -21,9 +21,9 @@ namespace {
 		Util::setMessageBox(&messageBox);
 
 		::testing::InSequence sequence;
-		EXPECT_CALL(messageBox, showError(L"error"));
-		EXPECT_CALL(messageBox, showError(L"error-wide"));
-		EXPECT_CALL(messageBox, showInfo(L"info", L"caption"));
+		EXPECT_CALL(messageBox, showError(std::wstring(L"error")));
+		EXPECT_CALL(messageBox, showError(std::wstring(L"error-wide")));
+		EXPECT_CALL(messageBox, showInfo(std::wstring(L"info"), std::wstring(L"caption")));
 
 		Util::showError("error");
 		Util::showErrorW(L"error-wide");
