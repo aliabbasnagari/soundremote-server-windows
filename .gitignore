@@ -408,4 +408,3 @@ out/
 build/
 cmake-build-*/
 CMakeUserPresets.json
-.vcpkg-cache/

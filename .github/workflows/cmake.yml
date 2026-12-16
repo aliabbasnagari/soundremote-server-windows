@@ -15,7 +15,7 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     env:
-      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-cache
+      VCPKG_ROOT: ${{ github.workspace }}/vcpkg
 
     strategy:
       fail-fast: false
@@ -42,24 +42,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Cache vcpkg binaries
-        uses: actions/cache@v4
-        with:
-          path: .vcpkg-cache
-          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
-          restore-keys: |
-            vcpkg-${{ runner.os }}-
+      - name: Install Ninja
+        if: runner.os != 'Windows'
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            brew install ninja
+          else
+            sudo apt-get update -qq
+            sudo apt-get install -y ninja-build
+          fi
 
       - name: Set up vcpkg
         uses: lukka/run-vcpkg@v11
-        id: vcpkg
         with:
+          vcpkgDirectory: ${{ github.workspace }}/vcpkg
           vcpkgJsonGlob: "**/vcpkg.json"
 
       - name: Configure
         run: cmake --preset ${{ matrix.preset }}
-        env:
-          VCPKG_ROOT: ${{ steps.vcpkg.outputs.vcpkgRoot }}
 
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}

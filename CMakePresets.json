@@ -17,8 +17,8 @@
 		{
 			"name": "windows-x64",
 			"inherits": "base",
-			"displayName": "Windows x64 (MSVC, Visual Studio 2022)",
-			"generator": "Visual Studio 17 2022",
+			"displayName": "Windows x64 (MSVC, Visual Studio)",
+			"generator": "Visual Studio",
 			"architecture": "x64",
 			"condition": {
 				"type": "equals",
