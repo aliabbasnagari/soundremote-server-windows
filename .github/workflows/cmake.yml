@@ -1,0 +1,76 @@
+name: CMake build (cross-platform)
+
+on:
+  push:
+    branches: [ "main", "cross-platform" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-cache
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64 (MSVC)
+            os: windows-latest
+            preset: windows-x64
+            run-tests: true
+          - name: Linux x64 (GCC)
+            os: ubuntu-latest
+            preset: linux-gcc
+            run-tests: false
+          - name: Linux x64 (Clang)
+            os: ubuntu-latest
+            preset: linux-clang
+            run-tests: false
+          - name: macOS (Clang)
+            os: macos-latest
+            preset: macos
+            run-tests: false
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache vcpkg binaries
+        uses: actions/cache@v4
+        with:
+          path: .vcpkg-cache
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+          restore-keys: |
+            vcpkg-${{ runner.os }}-
+
+      - name: Set up vcpkg
+        uses: lukka/run-vcpkg@v11
+        id: vcpkg
+        with:
+          vcpkgJsonGlob: "**/vcpkg.json"
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+        env:
+          VCPKG_ROOT: ${{ steps.vcpkg.outputs.vcpkgRoot }}
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Test
+        if: matrix.run-tests
+        run: ctest --preset windows-x64
+
+      - name: Upload Windows artifact
+        if: matrix.run-tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoundRemote-windows-x64
+          path: out/build/windows-x64/Release/SoundRemote.exe

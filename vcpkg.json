@@ -4,6 +4,7 @@
     "boost-asio",
     "boost-json",
     "simpleini",
-    "opus"
+    "opus",
+    "gtest"
   ]
 }

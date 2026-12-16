@@ -402,3 +402,10 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+
+# CMake out-of-source builds (cross-platform)
+out/
+build/
+cmake-build-*/
+CMakeUserPresets.json
+.vcpkg-cache/
