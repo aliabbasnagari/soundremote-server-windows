@@ -1,0 +1,358 @@
+# PHASES.md — Cross-Platform Port Plan for SoundRemote Server
+
+This document breaks the port described in `PORT_DOC.md` into detailed, sequential phases.
+Each phase lists concrete steps, deliverables, and **DECISION** markers where your input is
+required before proceeding. Answer the decisions in order — later phases depend on earlier ones.
+
+---
+
+## Phase 0 — Decisions & Preparation (before any code)
+
+Goal: lock in all technology choices so later phases don't need rework.
+
+### Steps
+1. Review all decision points listed below (D1–D8) and answer them.
+2. Create a `cross-platform/` working branch (or a sibling repo) — do not break the existing
+   VS2022 build until Phase 4 (build-system migration).
+3. Set up the dev toolchains on your machine(s):
+   - Windows: VS2022 + vcpkg (already present)
+   - Linux: gcc/clang 12+, CMake 3.20+, vcpkg or distro packages, PipeWire/PulseAudio headers
+   - macOS: Xcode CLT, CMake, vcpkg or Homebrew, (optionally BlackHole for loopback testing)
+
+### Decisions needed
+
+**D1 — UI framework.** PORT_DOC recommends **wxWidgets** (native look, lightweight, C++).
+Alternatives: Qt 6 (heavier, LGPL/commercial), Dear ImGui + GLFW/SDL (non-native look),
+FLTK (dated look).
+→ **Your call: wxWidgets, Qt, ImGui, FLTK, or something else?**
+
+**D2 — Audio backend.** Two viable strategies:
+- **(a) Abstraction library**: miniaudio (header-only, simple; loopback still needs platform work)
+  or PortAudio (mature, requires linking; no built-in loopback either).
+- **(b) Platform-specific backends behind one interface**: keep WASAPI on Windows, write
+  PipeWire/PulseAudio backend for Linux, CoreAudio backend for macOS.
+  More work, but full control (loopback, metering, hot-plug) with no library gaps.
+→ **Your call: (a) miniaudio, (a) PortAudio, or (b) platform backends?**
+  *(If unsure, (b) preserves current Windows behavior exactly and gives best loopback support.)*
+
+**D3 — Linux audio API target.** PipeWire (modern default, PulseAudio-compatible API),
+PulseAudio directly, or ALSA (lowest common denominator, no monitor-source ergonomics)?
+→ **Your call: PipeWire, PulseAudio, or ALSA?** (Recommendation: PipeWire via its
+PulseAudio-compat API — covers most distros with one code path.)
+
+**D4 — Resampler library.** **soxr** (BSD, high quality) vs **libsamplerate** (LGPL) vs
+**speexdsp**.
+→ **Your call: soxr, libsamplerate, or speexdsp?** (Recommendation: soxr.)
+
+**D5 — HTTP client for update checker.** **Boost.Beast** (Boost already a dependency, but
+pulls in SSL libs) vs **libcurl** (ubiquitous, easy).
+→ **Your call: Boost.Beast or libcurl?**
+
+**D6 — macOS loopback strategy.** macOS has no WASAPI-style loopback. Options:
+- **(a) Bundle/require a virtual audio device** (BlackHole — open source, widely used).
+  User installs it once; app detects it as a capture device. Works on all macOS versions.
+- **(b) CoreAudio Taps API** (macOS 14.2+ only). No user install needed, but limits OS support
+  and is newer/finickier.
+- **(c) Both**: Taps on 14.2+, fall back to BlackHole-style device requirement on older OS.
+→ **Your call: (a), (b), or (c)?** And what's the minimum macOS version you'll support?
+
+**D7 — Wayland keyboard-emulation policy.** Global key injection is blocked on Wayland. Options:
+- **(a)** Detect Wayland, disable the keystroke feature with a clear in-app warning.
+- **(b)** Require users to run an X11 session.
+- **(c)** Implement `uinput`-based injection (needs `input` group membership or root; works
+  on Wayland but is a security/permissions hurdle).
+→ **Your call: (a), (b), (c), or a combination (e.g. a + c)?**
+
+**D8 — Key-protocol change & Android client compatibility.** The current protocol sends Windows
+VK codes. For cross-platform we must define a platform-independent key set. Options:
+- **(a)** Introduce an abstract key enum (e.g., USB HID usage codes) in the protocol, mapped
+  per-platform on the server; **requires an Android client update**.
+- **(b)** Keep VK codes on the wire and translate them per-platform on the server
+  (zero client changes, but mapping table is Windows-centric and leaks platform detail).
+→ **Your call: (a) new protocol enum (+ Android client work), or (b) VK translation layer?**
+  *(If (a): do you want a protocol version bump / negotiation so old clients still connect?)*
+
+---
+
+## Phase 1 — Build System: MSBuild → CMake (est. 1–2 days) — 🔄 IN PROGRESS
+
+> Status: `cross-platform` branch created from `main`. Added: top-level `CMakeLists.txt`
+> (Windows: `soundremote_core` static lib + `SoundRemote` exe + gtest-based `Tests` target;
+> Linux/macOS: stub exe via `SoundRemote/platform/StubMain.cpp`), `CMakePresets.json`
+> (windows-x64 / linux-gcc / linux-clang / macos), `gtest` added to the vcpkg manifest,
+> `.gitignore` entries for out-of-source builds, and the `cmake.yml` CI matrix
+> (build-only on all legs + tests/artifact on Windows).
+> Linux stub configure+build verified locally (WSL, CMake 4.2 / GCC 15), and all
+> `find_package` wiring (`Boost::boost`, `Opus::opus`, `SimpleIni::SimpleIni`,
+> `GTest::gmock_main`) verified against a real vcpkg install (compile+link+run smoke test).
+> Remaining for the Phase 1 checkpoint: first CI run green on all four matrix legs, and a
+> local Windows CMake build + `ctest` pass on the VS2022 machine.
+> Notes:
+> - Per the "VS build untouched until Phase 2" decision, sources were NOT moved into
+>   portable/ + platform/win yet — CMake compiles the existing layout as-is; the
+>   directory reorg happens in Phase 2.
+> - soxr / wxWidgets / Boost.Beast are intentionally NOT in vcpkg.json yet; each is added
+>   in the phase that first uses it (keeps Phase 1 CI lean).
+> - vcpkg uses default dynamic triplets (x64-windows etc.) for dev/CI; static linkage /
+>   packaging is a Phase 7 decision.
+
+Goal: one codebase builds on all three OSes with the same source tree.
+
+### Steps
+1. Create top-level `CMakeLists.txt` (C++20, `cmake_minimum_required(VERSION 3.20)`).
+2. Add `CMakePresets.json` for Windows/MSVC, Linux/GCC+Clang, macOS/Clang configurations.
+3. Keep vcpkg manifest mode: extend `vcpkg.json` with the Phase-0 choices
+   (e.g. `soxr`, `wxwidgets`, `boost-beast` or `curl`, chosen audio lib).
+4. Structure the project:
+   ```
+   SoundRemote/
+     portable/     # Server, Clients, NetUtil, Settings, EncoderOpus, domain logic
+     platform/
+       win/        # WASAPI, MF resampler, SendInput, Win32 UI, WinHTTP  (initially just #include existing files)
+       linux/
+       macos/
+   ```
+   In this phase, the Windows target compiles the *existing* .cpp files under `platform/win`
+   so the VS build keeps working bit-for-bit while CMake grows.
+5. Get `cmake --build` producing a working Windows exe; run the existing test suite
+   (`Tests/`) against it.
+6. Add `.gitignore` entries for CMake out-of-source builds and vcpkg `buildtrees/`.
+7. Set up GitHub Actions matrix workflow (build-only for now):
+   `ubuntu-latest`, `windows-latest`, `macos-latest`, vcpkg caching.
+
+### Deliverable
+- Windows builds identically via CMake; Linux/macOS configure successfully (may not link yet —
+  use a stub `platform/{linux,macos}` with `#error`-free no-op implementations so CI goes green
+  incrementally).
+
+### Checkpoint
+- ✅ `Tests/` passes on Windows via CMake.
+- ✅ CI matrix green (stub builds on Linux/macOS acceptable).
+
+---
+
+## Phase 2 — Platform Abstraction Layer + Portable Cleanup (est. 2–3 days)
+
+Goal: define the interfaces every platform implements, and de-Windowsify shared code.
+
+### Steps
+1. Define header-only or thin interfaces (pure virtual or std::function-based):
+   - `IAudioCaptureBackend` — device enumeration, open/stop capture, peak metering,
+     hot-plug callbacks (matches the existing `EndpointDevice.h` / `Devices.cpp` callback style).
+   - `IResampler` — `configure(inFmt, outFmt)`, `process(in, out)`.
+   - `IKeystrokeInjector` — `sendKey(key, pressed)`.
+   - `IHttpFetcher` — `get(url) -> body`.
+   - `IFileDialog`/`IMessageBox` (only if the UI needs them before Phase 5; wxWidgets covers these).
+2. Replace `NetUtil.cpp::getLocalAddresses()` (`iphlpapi.h`/`GetIpAddrTable`) with a portable
+   implementation: `getifaddrs()` on Linux/macOS, keep `GetIpAddrTable` (or the same
+   getifaddrs approach) on Windows behind `#ifdef`.
+3. Replace `Util.cpp` `MessageBoxA/W` calls with the `IMessageBox` interface (temporarily
+   Win32 impl, no-op impl elsewhere until Phase 5).
+4. Remove COM lifecycle (`CoInitializeEx`/`CoUninitialize`) from shared startup code;
+   confine it to `platform/win` init.
+5. Replace `HRESULT`-flavored error handling in shared code with a small
+   `platform::Error` / `std::optional`+`std::error_code` scheme.
+6. Convert `AppMessages.h` `WM_APP` messaging into a portable event/callback mechanism
+   (Boost.Signals2 is available via Boost; or simple `std::function` listeners).
+7. Compile-time version define: move version from PE resources to a CMake-generated
+   `version.h` (`SOUNDERMOTE_VERSION_MAJOR/MINOR/PATCH`).
+
+### Deliverable
+- Zero Windows-specific symbols in anything under `portable/`.
+- Interfaces compile and link on all three platforms (stub impls fine).
+
+### Checkpoint
+- ✅ Windows exe still fully functional (regression pass).
+- ✅ Shared code has no `windows.h`, COM, or Win32 types.
+
+---
+
+## Phase 3 — Audio Capture & Resampler Backends (est. 6–9 days — the big one)
+
+Goal: working audio capture + resampling + Opus encode on all three platforms.
+Order within phase: Windows first (preserve behavior), then Linux, then macOS.
+
+### Steps — Windows (1–2 days)
+1. Move WASAPI code from `AudioCapture.cpp`, `AudioUtil.cpp`, `DeviceEventListener.cpp`
+   into `platform/win/`, adapted to implement `IAudioCaptureBackend`.
+2. Keep Media Foundation resampler *or* switch it to soxr (your D4 choice) — pick one path
+   now so Windows/Linux/macOS behave identically.
+3. Verify: loopback capture, mic capture, device hot-plug, peak metering, resampling.
+
+### Steps — Linux (2–4 days, per D2/D3)
+4. Implement device enumeration (sinks + monitor sources for loopback).
+5. Implement capture callback (PulseAudio/PipeWire stream callbacks; ALSA if chosen).
+6. Implement hot-plug via registry/context subscribe callbacks.
+7. Compute peak metering from PCM buffers (no native API — do it in shared code so all
+   platforms share it).
+8. Wire in soxr resampler + existing `EncoderOpus.cpp` (unchanged).
+
+### Steps — macOS (2–3 days, per D2/D6)
+9. Implement CoreAudio device enumeration (input devices + chosen loopback strategy from D6:
+   Taps API and/or BlackHole device detection).
+10. Implement capture via AudioQueue or AudioUnit (render callback → ring buffer).
+11. Implement hot-plug via `AudioObjectAddPropertyListener`.
+12. Wire resampler + Opus encoder.
+
+### Steps — Integration (1 day)
+13. Unify capture format negotiation: all backends deliver float32/s16 PCM at device rate;
+    shared code decides when soxr kicks in (only when rate/format differs from Opus target).
+14. Latency check: measure end-to-end capture→network latency on each platform; document.
+
+### Deliverable
+- `SoundRemote` streams audio from all three platforms to the existing Android client.
+
+### Checkpoint
+- ✅ On each OS: enumerate devices, capture loopback + mic, stream to Android, verify audio.
+- ⚠️ If macOS loopback (D6) proves problematic, fall back to mic-only capture on macOS and
+  flag it in the README before continuing.
+
+---
+
+## Phase 4 — Keystroke Emulation (est. 3–4 days)
+
+Goal: keyboard shortcuts from Android clients injected on all platforms.
+
+### Steps
+1. (Per D8) If new protocol enum chosen: add abstract key enum to `NetDefines.h`/
+   `NetUtil` packet format, with a translation table Windows-VK → abstract → target-native,
+   and a protocol version negotiation if old clients must still work.
+2. Windows: wrap existing `SendInput` code in `platform/win` impl of `IKeystrokeInjector`
+   (VK pass-through, near-zero work).
+3. Linux:
+   - X11 path: `XTestFakeKeyEvent` (X11 headers; only load when not Wayland).
+   - Per D7: Wayland detection (check `XDG_SESSION_TYPE`/`WAYLAND_DISPLAY`) →
+     disable feature + warn, uinput impl, or instruct X11 session.
+4. macOS: `CGEventCreateKeyboardEvent` + `CGEventPost`; handle accessibility permission
+   (prompt user, detect `AXIsProcessTrusted`).
+5. Map the shortcuts actually used by the Android client (volume, play/pause, etc.) on each
+   platform; make the mapping table data-driven (INI or code table) for easy extension.
+
+### Deliverable
+- Keystroke feature works on Windows, Linux/X11, macOS; graceful degradation on Wayland.
+
+### Checkpoint
+- ✅ From Android: play/pause, volume ±, mute reach each platform.
+- ✅ Wayland session shows clear warning instead of silently failing.
+
+---
+
+## Phase 5 — UI Rewrite (est. 4–6 days)
+
+Goal: replace Win32 UI (`SoundRemoteApp.cpp`, `Controls.cpp`, `.rc` resources) with the
+Phase-0 chosen framework (D1; recommendation wxWidgets).
+
+### Steps
+1. Scaffold the new main window per framework: device combo box, local-IP display,
+   connected-clients text area, activity/peak progress bar, mute/sound toggle button,
+   app menu (About, Check for Updates, Settings).
+2. Replace `SoundRemoteApp.cpp`'s message loop + `WndProc` with the framework's event loop;
+   keep the server/network code running on its existing Boost.Asio threads; marshal UI
+   updates via the framework's thread-safe post mechanism (e.g. `wxCallAfter` /
+   `wxQueueEvent`).
+3. MuteButton (icon toggle): replace with framework toggle button + icon resources
+   (convert existing .ico assets to PNG/SVG per framework conventions).
+4. Replace Win32 string tables (`loadStringResource`) with the framework's localization or a
+   simple embedded strings table.
+5. Error dialogs (`Util.cpp`) → framework dialogs.
+6. Remove `platform/win` Win32 UI files; single UI codebase for all platforms.
+7. App lifecycle: single-instance handling (was via Win32 mutex/window class), tray icon
+   if desired (framework support varies — decide: keep or drop tray feature).
+
+### Deliverable
+- Identical feature set, one UI codebase, native look on all three OSes.
+
+### Checkpoint
+- ✅ Full UI regression on all platforms: device switching, mute toggle, client list,
+   peak meter animation, update checker dialog, settings persistence.
+
+---
+
+## Phase 6 — Update Checker & Misc Platform Services (est. 1 day)
+
+Goal: replace WinHTTP update check and remaining OS services.
+
+### Steps
+1. Implement `IHttpFetcher` per D5 (Boost.Beast or libcurl); fetch GitHub
+   `releases/latest`, parse tag with Boost.JSON (already a dependency — replaces any
+   WinHTTP+custom parsing).
+2. Compare against the Phase-2 compile-time `version.h`; surface "update available" via UI.
+3. Config file location: keep SimpleIni, but pick per-OS paths —
+   Windows `%APPDATA%`, Linux `~/.config/soundremote/`, macOS `~/Library/Application
+   Support/soundremote/`.
+
+### Checkpoint
+- ✅ Update check works on all three platforms; settings persist across restarts.
+
+---
+
+## Phase 7 — Packaging & Distribution (est. 2–3 days)
+
+Goal: shippable installers/artifacts per platform.
+
+### Steps
+1. Windows: keep NSIS/Inno (or add) — bundle vcredist if needed; code-signing decision.
+2. Linux: AppImage (best portability) and/or `.deb`; note the Wayland keystroke caveat in
+   docs; ship `udev`/permissions guidance if uinput path chosen in D7.
+3. macOS: `.dmg` with signed + notarized app (Apple Developer account required — decision:
+   do we sign/notarize, or ship unsigned with Gatekeeper instructions?); if D6 = BlackHole,
+   include install instructions or a bundled helper.
+4. CI: extend the Phase-1 GitHub Actions matrix to upload artifacts for all three platforms
+   on tag pushes.
+
+### Checkpoint
+- ✅ One `git push` + tag → downloadable, runnable artifact for Win/Linux/macOS.
+
+---
+
+## Phase 8 — Testing & Hardening (est. 3–5 days)
+
+### Steps
+1. Unit tests (extend `Tests/`): protocol serialization, key mapping table, resampler,
+   settings, version compare — run on all platforms in CI.
+2. Integration/manual test matrix:
+   | | Windows 10/11 | Linux (PipeWire, X11, Wayland) | macOS (min version, latest) |
+   |---|---|---|---|
+   | Loopback capture | | | |
+   | Mic capture | | | |
+   | Hot-plug devices | | | |
+   | Keystrokes | | | |
+   | Update check | | | |
+3. Long-run stability: 1-hour streaming soak test per platform (memory, handle leaks).
+4. Document known limitations in README (macOS loopback requirement, Wayland keystroke,
+   minimum OS versions).
+
+### Checkpoint
+- ✅ Test matrix green (or documented limitations accepted by you).
+
+---
+
+## Phase 9 — Release (est. 0.5 days)
+
+1. Final version bump, CHANGELOG, tag.
+2. Publish release artifacts (from Phase 7 CI) to GitHub Releases.
+3. Update Android client if D8 = new protocol enum (coordinate release order: server first,
+   with backward compatibility, or simultaneous).
+
+---
+
+## Decision Summary (fill these in to start)
+
+| # | Topic | Options | Recommendation | Your answer |
+|---|-------|---------|----------------|-------------|
+| D1 | UI framework | wxWidgets / Qt6 / ImGui / FLTK | wxWidgets | ✅ wxWidgets |
+| D2 | Audio backend strategy | miniaudio / PortAudio / platform backends | platform backends | ✅ platform backends |
+| D3 | Linux audio API | PipeWire / PulseAudio / ALSA | PipeWire (PA-compat) | ✅ PipeWire (PA-compat) |
+| D4 | Resampler | soxr / libsamplerate / speexdsp | soxr | ✅ soxr |
+| D5 | HTTP client | Boost.Beast / libcurl | (either fine) | ✅ Boost.Beast |
+| D6 | macOS loopback | BlackHole / CoreAudio Taps (14.2+) / both | both | ✅ both |
+| D7 | Wayland keystrokes | disable+warn / require X11 / uinput | disable+warn | ✅ disable+warn |
+| D8 | Key protocol | new abstract enum (+Android work) / VK translation | new enum w/ versioning | ✅ new enum w/ versioning |
+
+**Also confirmed:**
+- [x] Minimum macOS version to support: **12** (BlackHole loopback path; Taps API enabled on 14.2+)
+- [x] Minimum Windows version to support: **keep Win7+**
+- [x] Repo structure: **same repo, work on `cross-platform` branch** (VS build untouched until Phase 2)
+- [x] Platform priority: **all platforms, Windows → Linux → macOS order within Phase 3**
+
+Total estimate: **~22–35 days** part-time, following Phases 0→9 in order.
