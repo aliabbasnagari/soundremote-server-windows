@@ -15,6 +15,7 @@ configure_file(
 	"${CMAKE_CURRENT_BINARY_DIR}/generated/version.h"
 )
 include_directories("${CMAKE_CURRENT_BINARY_DIR}/generated")
+include_directories("${CMAKE_CURRENT_SOURCE_DIR}/SoundRemote")
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 	set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)
@@ -44,8 +45,6 @@ if(WIN32)
 		SoundRemote/domain/Keystroke.cpp
 		SoundRemote/network/NetUtil.cpp
 	)
-
-	target_include_directories(soundremote_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/SoundRemote")
 
 	target_compile_definitions(soundremote_core PUBLIC
 		_WIN32_WINNT=0x0601
@@ -77,7 +76,6 @@ if(WIN32)
 	)
 
 	target_include_directories(SoundRemote PRIVATE
-		"${CMAKE_CURRENT_SOURCE_DIR}/SoundRemote"
 		"${CMAKE_CURRENT_SOURCE_DIR}/SoundRemote/ui/resources"
 	)
 
@@ -115,6 +113,7 @@ if(WIN32)
 		Tests/header_tests/KeystrokeHTest.cpp
 		Tests/header_tests/NetDefinesHTest.cpp
 		Tests/header_tests/NetUtilHTest.cpp
+		Tests/header_tests/PortableInterfacesHTest.cpp
 		Tests/header_tests/ServerHTest.cpp
 		Tests/header_tests/SettingsHTest.cpp
 		Tests/header_tests/SoundRemoteAppHTest.cpp

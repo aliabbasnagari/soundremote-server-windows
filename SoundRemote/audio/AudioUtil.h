@@ -9,6 +9,7 @@
 
 #include "EndpointDevice.h"
 #include "common/Util.h"
+#include "portable/AudioFormat.h"
 
 #define EXIT_ON_ERROR(hres)  \
               if (FAILED(hres)) { goto Exit; }
@@ -44,13 +45,6 @@ namespace Audio {
 		constexpr int maxPacketSize = 2 * static_cast<int>(Compression::kbps_320) * frameLength /
 			(1000 * 8);
 	}
-
-	enum class SampleType {
-		Unknown = 0,
-		SignedInt = 1,
-		UnSignedInt = 2,
-		Float = 3
-	};
 
 	enum class Location {
 		NOWHERE = 0,
@@ -126,16 +120,6 @@ namespace Audio {
 		UTIL_UNREGISTERENDPOINTLISTENER_COINITIALIZE = 317,
 		UTIL_UNREGISTERENDPOINTLISTENER_CREATE_ENUMERATOR = 318,
 		UTIL_UNREGISTERENDPOINTLISTENER_UNREGISTER = 319
-	};
-
-// Data classes and structs
-
-	struct Format {
-		int sampleRate = 48000;
-		int channelCount = 2;
-		int sampleSize = 16;
-		SampleType sampleType = SampleType::SignedInt;
-		Util::Endian byteOrder = Util::Endian::Little;
 	};
 
 // Utility classes and structs

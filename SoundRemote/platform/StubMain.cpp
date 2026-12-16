@@ -2,6 +2,12 @@
 
 #include <version.h>
 
+#include "portable/IAudioCaptureBackend.h"
+#include "portable/IHttpFetcher.h"
+#include "portable/IKeystrokeInjector.h"
+#include "portable/IMessageBox.h"
+#include "portable/IResampler.h"
+
 int main() {
 	std::printf("SoundRemote %s: non-Windows stub build. "
 		"Cross-platform port in progress - see PHASES.md.\n",
