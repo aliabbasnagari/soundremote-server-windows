@@ -6,7 +6,7 @@
 #include <mftransform.h>
 #include <wmcodecdsp.h>
 
-#include "AudioUtil.h"
+#include "audio/AudioUtil.h"
 
 AudioResampler::AudioResampler(_In_ const WAVEFORMATEXTENSIBLE* inputFormat,
     _In_ const WAVEFORMATEXTENSIBLE* outputFormat, _In_ boost::asio::streambuf& outBuffer)

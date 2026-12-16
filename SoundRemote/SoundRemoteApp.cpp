@@ -12,7 +12,7 @@ processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 #include <boost/asio/post.hpp>
 
 #include "audio/CapturePipe.h"
-#include "audio/DeviceEventListener.h"
+#include "platform/win/DeviceEventListener.h"
 #include "common/AppMessages.h"
 #include "common/Util.h"
 #include "domain/Clients.h"

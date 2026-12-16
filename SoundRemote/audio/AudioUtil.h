@@ -7,10 +7,10 @@
 #include <stdexcept>
 #include <string>
 
-#include "EndpointDevice.h"
 #include "common/Util.h"
 #include "portable/AudioCodec.h"
 #include "portable/AudioFormat.h"
+#include "portable/EndpointDevice.h"
 
 #define EXIT_ON_ERROR(hres)  \
               if (FAILED(hres)) { goto Exit; }

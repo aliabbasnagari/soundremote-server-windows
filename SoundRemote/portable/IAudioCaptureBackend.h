@@ -6,8 +6,8 @@
 #include <span>
 #include <string>
 
-#include "audio/EndpointDevice.h"
 #include "portable/AudioFormat.h"
+#include "portable/EndpointDevice.h"
 
 /// <summary>
 /// Portable replacement for <c>EDataFlow</c>.

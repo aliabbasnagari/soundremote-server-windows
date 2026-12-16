@@ -1,5 +1,5 @@
 #include "../pch.h"
-#include "audio/AudioResampler.h"
+#include "platform/win/AudioResampler.h"
 
 namespace {
 	TEST(HeaderTest, AudioResamplerCompiles) {

@@ -128,7 +128,7 @@ Goal: one codebase builds on all three OSes with the same source tree.
 
 ---
 
-## Phase 2 — Platform Abstraction Layer + Portable Cleanup (est. 2–3 days) — 🔄 IN PROGRESS
+## Phase 2 — Platform Abstraction Layer + Portable Cleanup (est. 2–3 days) — ✅ COMPLETE
 
 > Status: Started. Decision: the portable/ + platform/ directory reorg is deferred to
 > Phase 3 (when platform backends force splitting the mixed files); Phase 2 de-Windowsifies
@@ -195,7 +195,19 @@ Goal: define the interfaces every platform implements, and de-Windowsify shared 
 
 ---
 
-## Phase 3 — Audio Capture & Resampler Backends (est. 6–9 days — the big one)
+## Phase 3 — Audio Capture & Resampler Backends (est. 6–9 days — the big one) — 🔄 IN PROGRESS
+
+> Status: Started. First increment is a pure reorg (no behavior change): created
+> `platform/win/` and moved the Windows-only implementation classes into it -
+> `AudioCapture.{h,cpp}`, `AudioResampler.{h,cpp}`, `DeviceEventListener.{h,cpp}` - and moved
+> `EndpointDevice.h` to `portable/` (a portable type the portable interfaces depend on).
+> Both build systems updated (CMakeLists.txt, SoundRemote.vcxproj + filters).
+> Next increment: adapt these classes to `IAudioCaptureBackend`/`IResampler` and invert the
+> `CapturePipe` dependency. Design note: the current capture API is coroutine-based
+> (`AudioCapture::capture()` + `CaptureCoroutine`, driven by an asio timer on the io_context
+> thread); the Phase 2 interface is callback-based. The WASAPI backend will deliver PCM via
+> the `onPcm` callback synchronously on the io_context thread, preserving the current
+> lockstep handoff into `CapturePipe` - no threading-model change.
 
 Goal: working audio capture + resampling + Opus encode on all three platforms.
 Order within phase: Windows first (preserve behavior), then Linux, then macOS.

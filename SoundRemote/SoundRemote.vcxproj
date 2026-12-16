@@ -183,13 +183,9 @@
     <PostBuildEvent />
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="audio\AudioCapture.h" />
-    <ClInclude Include="audio\AudioResampler.h" />
     <ClInclude Include="audio\AudioUtil.h" />
     <ClInclude Include="audio\CapturePipe.h" />
-    <ClInclude Include="audio\DeviceEventListener.h" />
     <ClInclude Include="audio\EncoderOpus.h" />
-    <ClInclude Include="audio\EndpointDevice.h" />
     <ClInclude Include="common\AppMessages.h" />
     <ClInclude Include="common\Util.h" />
     <ClInclude Include="domain\Clients.h" />
@@ -200,6 +196,10 @@
     <ClInclude Include="network\NetUtil.h" />
     <ClInclude Include="network\Server.h" />
     <ClInclude Include="network\UpdateChecker.h" />
+    <ClInclude Include="platform\win\AudioCapture.h" />
+    <ClInclude Include="platform\win\AudioResampler.h" />
+    <ClInclude Include="platform\win\DeviceEventListener.h" />
+    <ClInclude Include="portable\EndpointDevice.h" />
     <ClInclude Include="Settings.h" />
     <ClInclude Include="SoundRemoteApp.h" />
     <ClInclude Include="targetver.h" />
@@ -208,11 +208,8 @@
     <ClInclude Include="ui\resources\resource.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="audio\AudioCapture.cpp" />
-    <ClCompile Include="audio\AudioResampler.cpp" />
     <ClCompile Include="audio\AudioUtil.cpp" />
     <ClCompile Include="audio\CapturePipe.cpp" />
-    <ClCompile Include="audio\DeviceEventListener.cpp" />
     <ClCompile Include="audio\EncoderOpus.cpp" />
     <ClCompile Include="common\Util.cpp" />
     <ClCompile Include="domain\Clients.cpp" />
@@ -221,6 +218,9 @@
     <ClCompile Include="network\NetUtil.cpp" />
     <ClCompile Include="network\Server.cpp" />
     <ClCompile Include="network\UpdateChecker.cpp" />
+    <ClCompile Include="platform\win\AudioCapture.cpp" />
+    <ClCompile Include="platform\win\AudioResampler.cpp" />
+    <ClCompile Include="platform\win\DeviceEventListener.cpp" />
     <ClCompile Include="Settings.cpp" />
     <ClCompile Include="SoundRemoteApp.cpp" />
     <ClCompile Include="ui\Controls.cpp" />
