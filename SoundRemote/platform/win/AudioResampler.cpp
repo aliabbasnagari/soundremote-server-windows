@@ -143,7 +143,7 @@ void AudioResampler::process(const std::span<const char>& input, std::vector<cha
         hr = processedDataBuffer->Lock(&outBytes, nullptr, nullptr);
         throwOnError(hr, Audio::Location::RESAMPLER_PROCESSED_BUFFER_LOCK);
         output.insert(output.end(), reinterpret_cast<const char*>(outBytes),
-            outBytes + cbBytes);
+            reinterpret_cast<const char*>(outBytes + cbBytes));
         hr = processedDataBuffer->Unlock();
         throwOnError(hr, Audio::Location::RESAMPLER_PROCESSED_BUFFER_UNLOCK);
     };
