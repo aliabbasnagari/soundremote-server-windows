@@ -150,9 +150,13 @@ Goal: one codebase builds on all three OSes with the same source tree.
 > Step 5 partially done: `Audio::Compression` + the `Audio::Opus` constants moved out of the
 > Windows-only `AudioUtil.h` into zero-dependency `portable/AudioCodec.h`, so `NetUtil.h`
 > and `Clients.h` no longer pull in `mmdeviceapi.h` (they remain non-portable only via the
-> asio includes in `NetDefines.h`, which Phase 6/D5 resolves). The HRESULT-flavored handling
-> (`throwOnError`/`exitOnError`/`processError`, `Location`) still lives in Windows-only TUs;
-> the `platform::Error` scheme lands with the Phase 3 soxr/capture backend rework.
+> asio includes in `NetDefines.h`, which Phase 6/D5 resolves). `Audio::Error` moved to
+> `portable/AudioError.h` and `EncoderOpus.cpp` is now fully portable: it throws
+> `Audio::Error` with an operation tag instead of `processError`/`Location`, preserving the
+> `asioEventLoop` catch behavior (Audio::Error = show + recover; std::exception = exit).
+> The HRESULT-flavored helpers (`throwOnError`/`exitOnError`/`processError`, `Location`)
+> remain for the capture/resampler paths; the `platform::Error` scheme lands with the
+> Phase 3 backend rework.
 > Step 6: the portable mechanism is already defined - `IDeviceEvents` (step 1) replaces the
 > three device `WM_APP` messages, including the heap-allocated-wstring-via-LPARAM pattern.
 > Rewiring `DeviceEventListener` (COM), `UpdateChecker` (UPDATE_CHECK) and the

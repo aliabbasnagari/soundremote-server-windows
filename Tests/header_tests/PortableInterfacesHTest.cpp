@@ -1,5 +1,6 @@
 #include "../pch.h"
 #include "portable/AudioCodec.h"
+#include "portable/AudioError.h"
 #include "portable/AudioFormat.h"
 #include "portable/IAudioCaptureBackend.h"
 #include "portable/IDeviceEnumerator.h"
