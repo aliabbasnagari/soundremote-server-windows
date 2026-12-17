@@ -10,9 +10,9 @@
 #include <boost/asio/ip/udp.hpp>
 #include <boost/asio/steady_timer.hpp>
 
-#include "audio/AudioUtil.h"
 #include "domain/Keystroke.h"
 #include "NetDefines.h"
+#include "portable/AudioCodec.h"
 
 class Clients;
 struct ClientInfo;

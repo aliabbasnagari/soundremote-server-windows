@@ -1,68 +1,28 @@
 #pragma once
 
 #include <functional>
-#include <list>
-#include <optional>
 #include <span>
-#include <string>
 
 #include "portable/AudioFormat.h"
-#include "portable/EndpointDevice.h"
-
-/// <summary>
-/// Portable replacement for <c>EDataFlow</c>.
-/// </summary>
-enum class DeviceFlow {
-	render,
-	capture
-};
-
-/// <summary>
-/// Device hot-plug events. Mirrors the notification methods of <c>Devices</c>.
-/// </summary>
-struct IDeviceEvents {
-	virtual ~IDeviceEvents() = default;
-
-	virtual void onDeviceAdded() = 0;
-	virtual void onDeviceRemoved(const std::wstring& removedDeviceId) = 0;
-	virtual void onDefaultDeviceChanged(
-		const DeviceFlow flow,
-		const std::optional<std::wstring>& newDeviceId
-	) = 0;
-};
 
 /// <summary>
 /// Audio capture backend. One implementation per platform: WASAPI on Windows,
 /// PipeWire (PulseAudio-compat API) on Linux, CoreAudio on macOS.
+/// Device enumeration and hot-plug events live in <c>IDeviceEnumerator</c>.
 /// </summary>
 struct IAudioCaptureBackend {
 	virtual ~IAudioCaptureBackend() = default;
 
 	/// <summary>
-	/// Gets all endpoint devices for a flow.
-	/// </summary>
-	virtual std::list<EndpointDevice> getEndpointDevices(const DeviceFlow flow) = 0;
-
-	/// <summary>
-	/// Gets default device id for a flow. Empty optional if no default device is available.
-	/// </summary>
-	virtual std::optional<std::wstring> getDefaultDeviceId(const DeviceFlow flow) = 0;
-
-	/// <summary>
-	/// Registers a listener for device hot-plug events.
-	/// </summary>
-	virtual void registerDeviceEvents(IDeviceEvents* listener) = 0;
-
-	/// <summary>
-	/// Unregisters the device hot-plug listener.
-	/// </summary>
-	virtual void unregisterDeviceEvents() = 0;
-
-	/// <summary>
 	/// Starts capturing <c>deviceId</c>. <c>onPcm</c> is invoked with PCM buffers on the
-	/// backend's capture thread until <c>stopCapture</c> is called. Returns false if the
-	/// device could not be opened.
+	/// backend's capture thread until <c>stopCapture</c> is called.
 	/// </summary>
+	/// <returns>True if the capture started.</returns>
+	/// <remarks>
+	/// Implementations may throw a platform error (e.g. <c>Audio::Error</c> on Windows)
+	/// when the device cannot be opened; a <c>false</c> return signals a non-exceptional
+	/// failure to start.
+	/// </remarks>
 	virtual bool startCapture(
 		const std::wstring& deviceId,
 		const Audio::Format& requestedFormat,
@@ -70,7 +30,7 @@ struct IAudioCaptureBackend {
 	) = 0;
 
 	/// <summary>
-	/// Stops an active capture.
+	/// Stops an active capture. Safe to call when no capture is active.
 	/// </summary>
 	virtual void stopCapture() = 0;
 

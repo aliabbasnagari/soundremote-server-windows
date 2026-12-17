@@ -5,91 +5,18 @@
 #include <mmdeviceapi.h>
 
 #include <boost/asio/error.hpp>
-#include <boost/asio/steady_timer.hpp>
+
+#include <cmath>
 
 #include "common/Util.h"
+#include "platform/win/WaveFormatUtil.h"
 
 using namespace boost::asio;
 using namespace std::chrono_literals;
 using namespace Audio;
 
-template <typename Duration>
-struct AwaitableTimer {
-    AwaitableTimer(io_context& io, Duration duration)
-        : timer_(io, std::chrono::steady_clock::now()), duration_(duration) {}
-    bool await_ready() const { return false; }
-    void await_suspend(std::coroutine_handle<> h) {
-        timer_.expires_at(timer_.expiry() + duration_);
-        std::shared_ptr<bool> destroyed = destroyed_;
-        timer_.async_wait([h, destroyed](boost::system::error_code ec) mutable {
-            if (ec) {
-                if (ec != boost::asio::error::operation_aborted) {
-                    throw std::runtime_error(Util::makeAppErrorText("Timer1", ec.what()));
-                }
-            } else {
-                if (!*destroyed) {
-                    h.resume();
-                }
-            }
-            });
-    }
-    void await_resume() const noexcept {}
-    ~AwaitableTimer() {
-        *destroyed_ = true;
-    }
-private:
-    steady_timer timer_;
-    Duration duration_;
-    std::shared_ptr<bool> destroyed_ = std::make_shared<bool>(false);
-};
-
 //Anon namespace for helpers
 namespace {
-    /// <summary>
-    /// Allocates and returns a pointer to a WaveFormat initiated from the passed
-    /// <code>Audio::Format</code>.
-    /// </summary>
-    /// <param name="format">Audio format to initiate from.</param>
-    /// <returns>Pointer to the created WaveFormat.</returns>
-    WAVEFORMATEXTENSIBLE* createWaveFormat(const Audio::Format& format) {
-        auto result =
-            reinterpret_cast<WAVEFORMATEXTENSIBLE*>(CoTaskMemAlloc(sizeof(WAVEFORMATEXTENSIBLE)));
-        if (NULL == result) {
-            return NULL;
-        }
-        result->Format.nChannels = format.channelCount;
-        result->Format.nSamplesPerSec = format.sampleRate;
-        result->Format.wBitsPerSample = format.sampleSize;
-        result->Format.cbSize = 22;
-        result->Format.nBlockAlign = result->Format.nChannels * result->Format.wBitsPerSample / 8;
-        result->Format.nAvgBytesPerSec = result->Format.nSamplesPerSec * result->Format.nBlockAlign;
-        result->Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
-        result->Samples.wValidBitsPerSample = result->Format.wBitsPerSample;
-        switch (format.channelCount) {
-        case 1:
-            result->dwChannelMask = KSAUDIO_SPEAKER_MONO;
-            break;
-        case 2:
-            result->dwChannelMask = KSAUDIO_SPEAKER_STEREO;
-            break;
-        default:
-            result->dwChannelMask = 0;
-        }
-        switch (format.sampleType) {
-        case Audio::SampleType::SignedInt:
-        case Audio::SampleType::UnSignedInt:
-            result->SubFormat = KSDATAFORMAT_SUBTYPE_PCM;
-            break;
-        case Audio::SampleType::Float:
-            result->SubFormat = KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
-            break;
-        case Audio::SampleType::Unknown:
-            result->SubFormat = KSDATAFORMAT_SUBTYPE_NONE;
-            break;
-        }
-        return result;
-    }
-
     class BufferReleaser {
     public:
         BufferReleaser(IAudioCaptureClient* client, UINT32 nFrames) :
@@ -103,8 +30,8 @@ namespace {
         ~BufferReleaser() {
             if (released_) return;
             HRESULT hr = release();
-            // If destructor was called and buffer isn't released yet means capture coroutine is
-            // being destroyed.
+            // If destructor was called and buffer isn't released yet means the capture is
+            // being stopped.
             if (FAILED(hr)) {
                 Util::showError(
                     Audio::audioErrorText(hr, Audio::Location::CAPTURE_ACC_RELEASEBUFFER));
@@ -118,12 +45,21 @@ namespace {
     };
 };
 
-//------AudioCapture------>
+AudioCapture::AudioCapture(boost::asio::io_context& ioContext)
+    : ioContext_(ioContext), timer_(ioContext, std::chrono::steady_clock::now()) {
+}
 
-AudioCapture::AudioCapture(const std::wstring& deviceId, Audio::Format requestedFormat,
-    boost::asio::io_context& ioContext) : ioContext_(ioContext) {
-    //throw Audio::Error("AudioCapture::ctor");
+AudioCapture::~AudioCapture() {
+    if (capturing_) {
+        stopCapture();
+    }
+}
 
+bool AudioCapture::startCapture(
+    const std::wstring& deviceId,
+    const Audio::Format& requestedFormat,
+    std::function<void(std::span<const char>)> onPcm
+) {
     constexpr int REFTIMES_PER_SEC = 10'000'000;
     constexpr int REFTIMES_PER_MILLISEC = 10'000;
 
@@ -157,13 +93,13 @@ AudioCapture::AudioCapture(const std::wstring& deviceId, Audio::Format requested
     throwOnError(hr, Audio::Location::CAPTURE_ENDPOINT_GETDATAFLOW);
 
 // Figure out capture wave format
-    requestedWaveFormat_ = WaveFormat(createWaveFormat(requestedFormat));
-    if (nullptr == requestedWaveFormat_) {
+    WaveFormat requestedWaveFormat(createWaveFormat(requestedFormat));
+    if (nullptr == requestedWaveFormat.get()) {
         throwOnError(E_OUTOFMEMORY, Audio::Location::CAPTURE_MEMALLOC);
     }
     WAVEFORMATEXTENSIBLE* pSupportedFormat = nullptr;
     hr = audioClient_->IsFormatSupported(AUDCLNT_SHAREMODE_SHARED,
-        reinterpret_cast<WAVEFORMATEX*>(requestedWaveFormat_.get()),
+        reinterpret_cast<WAVEFORMATEX*>(requestedWaveFormat.get()),
         reinterpret_cast<WAVEFORMATEX**>(&pSupportedFormat));
     supportedWaveFormat_.reset(pSupportedFormat);
     pSupportedFormat = nullptr;
@@ -174,10 +110,10 @@ AudioCapture::AudioCapture(const std::wstring& deviceId, Audio::Format requested
         resampleRequired_ = false;
         supportedWaveFormat_.reset(
             reinterpret_cast<PWAVEFORMATEXTENSIBLE>(CoTaskMemAlloc(sizeof(WAVEFORMATEXTENSIBLE))));
-        if (nullptr == supportedWaveFormat_) {
+        if (nullptr == supportedWaveFormat_.get()) {
             throwOnError(E_OUTOFMEMORY, Audio::Location::CAPTURE_MEMALLOC);
         }
-        *supportedWaveFormat_ = *requestedWaveFormat_;
+        *supportedWaveFormat_ = *requestedWaveFormat;
         break;
 
     // requested format is not supported, supportedWaveFormat_ was initialized
@@ -198,6 +134,8 @@ AudioCapture::AudioCapture(const std::wstring& deviceId, Audio::Format requested
         throwOnError(hr, Audio::Location::CAPTURE_AC_ISFORMATSUPPORTED);
         break;
     }
+
+    capturedFormat_ = toAudioFormat(*supportedWaveFormat_);
 
 // Initialize AudioClient
     DWORD streamFlags = (eRender == deviceFlow) ? AUDCLNT_STREAMFLAGS_LOOPBACK : 0;
@@ -227,73 +165,96 @@ AudioCapture::AudioCapture(const std::wstring& deviceId, Audio::Format requested
         static_cast<double>(REFTIMES_PER_SEC) * bufferFrameCount /
         supportedWaveFormat_->Format.nSamplesPerSec);
     bufferDuration_ = BufferDuration(hnsActualDuration);
-}
+    timerPeriod_ = bufferDuration_ / 2;
 
-AudioCapture::~AudioCapture() {
-}
+// Silence compensation buffer
+    const std::chrono::duration<double> periodSeconds = timerPeriod_;
+    silenceBufferSize_ =
+        std::lround(supportedWaveFormat_->Format.nSamplesPerSec * periodSeconds.count()) *
+        supportedWaveFormat_->Format.nBlockAlign;
+    silenceBuffer_.assign(silenceBufferSize_, 0);
+    uncompensatedSilenceDuration_ = BufferDuration::zero();
 
-CaptureCoroutine AudioCapture::capture() {
-    //throw Audio::Error("AudioCapture::capture start");
-    HRESULT hr;
+    onPcm_ = std::move(onPcm);
+    capturing_ = true;
 
     hr = audioClient_->Start();
     Audio::throwOnError(hr, Audio::Location::CAPTURE_AC_START);
-    std::unique_ptr<IAudioClient, void(*)(IAudioClient*)> audioClientStop(audioClient_,
-        [](IAudioClient* client_) {
-          HRESULT hr = client_->Stop();
-          if (FAILED(hr))     // Shouldn't throw from a dtor, so just show the error.
-              Util::showError(Audio::audioErrorText(hr, Audio::Location::CAPTURE_AC_STOP));
-        });
 
-    const auto timerPeriod = bufferDuration_ / 2;
-    auto uncompensatedSilenceDuration = BufferDuration::zero();
-    unsigned int silenceCompensationFrames = 0;
-    const std::chrono::duration<double> periodSeconds = timerPeriod;
-    const unsigned int silenceBufferSize =
-        std::lround(supportedWaveFormat_->Format.nSamplesPerSec * periodSeconds.count()) *
-        supportedWaveFormat_->Format.nBlockAlign;
-    std::vector<unsigned char> silenceBuffer( silenceBufferSize );
-    AwaitableTimer timer(ioContext_, timerPeriod);
-    for (;;) {
-        co_await timer;
+    scheduleTimer();
+    return true;
+}
 
-        UINT32 packetLength = 0;
+void AudioCapture::stopCapture() {
+    capturing_ = false;
+    if (audioClient_) {
+        const HRESULT hr = audioClient_->Stop();
+        if (FAILED(hr)) {
+            // Shouldn't throw from a stop path, so just show the error.
+            Util::showError(Audio::audioErrorText(hr, Audio::Location::CAPTURE_AC_STOP));
+        }
+    }
+    timer_.cancel();
+}
+
+void AudioCapture::drainPackets() {
+    HRESULT hr;
+    UINT32 packetLength = 0;
+    hr = captureClient_->GetNextPacketSize(&packetLength);
+    Audio::throwOnError(hr, Audio::Location::CAPTURE_ACC_GETNEXTPACKETSIZE);
+
+    // Silence compensation
+    if (packetLength == 0) {
+        uncompensatedSilenceDuration_ += timerPeriod_;
+        if (uncompensatedSilenceDuration_ >= bufferDuration_) {
+            onPcm_({ reinterpret_cast<const char*>(silenceBuffer_.data()), silenceBufferSize_ });
+            uncompensatedSilenceDuration_ -= timerPeriod_;
+        }
+        return;
+    }
+    uncompensatedSilenceDuration_ = BufferDuration::zero();
+
+    while (packetLength != 0) {
+        BYTE* pData;
+        UINT32 numFramesAvailable;
+        DWORD flags;
+        hr = captureClient_->GetBuffer(
+            &pData,
+            &numFramesAvailable,
+            &flags, nullptr, nullptr);
+        Audio::throwOnError(hr, Audio::Location::CAPTURE_ACC_GETBUFFER);
+        BufferReleaser bufferReleaser(captureClient_, numFramesAvailable);
+
+        //if (flags & AUDCLNT_BUFFERFLAGS_SILENT) {}
+        const auto size = numFramesAvailable * supportedWaveFormat_->Format.nBlockAlign;
+        onPcm_({ reinterpret_cast<const char*>(pData), size });
+
+        hr = bufferReleaser.release();
+        Audio::throwOnError(hr, Audio::Location::CAPTURE_ACC_RELEASEBUFFER);
+
         hr = captureClient_->GetNextPacketSize(&packetLength);
         Audio::throwOnError(hr, Audio::Location::CAPTURE_ACC_GETNEXTPACKETSIZE);
+    }
+}
 
-        // Silence compensation
-        if (packetLength == 0) {
-            uncompensatedSilenceDuration += timerPeriod;
-            if (uncompensatedSilenceDuration >= bufferDuration_) {
-                co_yield{ reinterpret_cast<char*>(silenceBuffer.data()), silenceBufferSize };
-                uncompensatedSilenceDuration -= timerPeriod;
-            }
-        } else {
-            uncompensatedSilenceDuration = BufferDuration::zero();
+void AudioCapture::scheduleTimer() {
+    timer_.expires_at(timer_.expiry() + timerPeriod_);
+    timer_.async_wait([this](const boost::system::error_code& ec) { onTimer(ec); });
+}
+
+void AudioCapture::onTimer(const boost::system::error_code& ec) {
+    if (ec) {
+        if (ec != boost::asio::error::operation_aborted) {
+            throw std::runtime_error(Util::makeAppErrorText("Timer1", ec.what()));
         }
-
-        while (packetLength != 0) {
-            BYTE* pData;
-            UINT32 numFramesAvailable;
-            DWORD flags;
-            hr = captureClient_->GetBuffer(
-                &pData,
-                &numFramesAvailable,
-                &flags, nullptr, nullptr);
-            Audio::throwOnError(hr, Audio::Location::CAPTURE_ACC_GETBUFFER);
-            BufferReleaser bufferReleaser (captureClient_, numFramesAvailable);
-
-            //if (flags & AUDCLNT_BUFFERFLAGS_SILENT) {}
-            const auto size = numFramesAvailable * supportedWaveFormat_->Format.nBlockAlign;
-            co_yield{ reinterpret_cast<char*>(pData), size };
-            //throw Audio::Error("AudioCapture::capture loop");
-
-            hr = bufferReleaser.release();
-            Audio::throwOnError(hr, Audio::Location::CAPTURE_ACC_RELEASEBUFFER);
-
-            hr = captureClient_->GetNextPacketSize(&packetLength);
-            Audio::throwOnError(hr, Audio::Location::CAPTURE_ACC_GETNEXTPACKETSIZE);
-        }
+        return;
+    }
+    if (!capturing_) {
+        return;
+    }
+    drainPackets();
+    if (capturing_) {
+        scheduleTimer();
     }
 }
 
@@ -301,15 +262,14 @@ bool AudioCapture::resampleRequired() const {
     return resampleRequired_;
 }
 
-WAVEFORMATEXTENSIBLE* AudioCapture::requestedWaveFormat() const {
-    return requestedWaveFormat_.get();
-}
-
-WAVEFORMATEXTENSIBLE* AudioCapture::capturedWaveFormat() const {
-    return supportedWaveFormat_.get();
+Audio::Format AudioCapture::capturedFormat() const {
+    return capturedFormat_;
 }
 
 float AudioCapture::getPeakValue() const {
+    if (!meterInfo_) {
+        return -1;
+    }
     float result;
     const HRESULT hr = meterInfo_->GetPeakValue(&result);
     if (hr != S_OK) {
