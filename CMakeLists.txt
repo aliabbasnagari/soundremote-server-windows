@@ -23,6 +23,13 @@ endif()
 
 if(MSVC)
 	add_compile_options(/W3 /permissive-)
+
+	if(VCPKG_TARGET_TRIPLET MATCHES "static$")
+		# The static vcpkg triplet builds dependencies with the static CRT (/MT);
+		# our targets must match it or linking fails with RuntimeLibrary mismatches.
+		# vcpkg does not set this for consumers, so do it here.
+		set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+	endif()
 endif()
 
 if(WIN32)
