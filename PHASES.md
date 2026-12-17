@@ -202,12 +202,33 @@ Goal: define the interfaces every platform implements, and de-Windowsify shared 
 > `AudioCapture.{h,cpp}`, `AudioResampler.{h,cpp}`, `DeviceEventListener.{h,cpp}` - and moved
 > `EndpointDevice.h` to `portable/` (a portable type the portable interfaces depend on).
 > Both build systems updated (CMakeLists.txt, SoundRemote.vcxproj + filters).
-> Next increment: adapt these classes to `IAudioCaptureBackend`/`IResampler` and invert the
-> `CapturePipe` dependency. Design note: the current capture API is coroutine-based
-> (`AudioCapture::capture()` + `CaptureCoroutine`, driven by an asio timer on the io_context
-> thread); the Phase 2 interface is callback-based. The WASAPI backend will deliver PCM via
-> the `onPcm` callback synchronously on the io_context thread, preserving the current
-> lockstep handoff into `CapturePipe` - no threading-model change.
+>
+> Second increment: the capture/resampler inversion (Windows behavior preserved by design):
+> - Interface refinement: `IAudioCaptureBackend` is now capture-only (startCapture with an
+>   `onPcm` callback, stopCapture, resampleRequired, capturedFormat, getPeakValue); device
+>   enumeration/hot-plug moved to a new `IDeviceEnumerator` (with `DeviceFlow`/`IDeviceEvents`)
+>   - the two concerns have different consumers (CapturePipe vs Devices/UI) and different
+>   lifetimes; no implementors existed yet, so the split is ripple-free. `IResampler` unchanged.
+> - `AudioCapture` (platform/win) implements `IAudioCaptureBackend`: the coroutine capture loop
+>   became a timer-driven callback loop (steady_timer on the io_context thread; `onPcm` invoked
+>   synchronously - same thread, same lockstep handoff as the old coroutine yield/resume);
+>   `CaptureCoroutine`/`AwaitableTimer`/driver-coroutine machinery deleted; device open moved
+>   from the ctor to `startCapture` (called from the same posted io_context lambda, so the
+>   observable timing is unchanged); `getPeakValue` guards against a pre-start call.
+> - `AudioResampler` (platform/win) implements `IResampler`: ctor/configure take portable
+>   `Audio::Format`s (WAVEFORMATEXTENSIBLE creation/conversion now in the new header-only
+>   `platform/win/WaveFormatUtil.h`, shared with AudioCapture); `process` appends resampled
+>   PCM to a `std::vector<char>` instead of writing into the pipe's streambuf (one extra
+>   small copy per buffer).
+> - `CapturePipe` (shared) now depends only on `IAudioCaptureBackend` + `IResampler`; the
+>   backend and a `ResamplerFactory` are injected by `SoundRemoteApp` (DI keeps shared code
+>   free of platform headers - CapturePipe.cpp no longer includes any Windows header).
+>   `PipeCoroutine` deleted; `start()` throws if the backend reports a failed start.
+> - `EncoderOpus.h`/`Server.h` now include `portable/AudioCodec.h` instead of `AudioUtil.h`.
+> Remaining for Windows: nothing structural - step 3 verification (loopback/mic capture,
+> hot-plug, peak metering, resampling) needs the Windows regression pass. MF resampler stays
+> on Windows per D4 (soxr lands with the Linux backend); `AudioUtil.cpp` splits and the
+> `Devices`/UI rewiring onto `IDeviceEnumerator` come with Phase 5.
 
 Goal: working audio capture + resampling + Opus encode on all three platforms.
 Order within phase: Windows first (preserve behavior), then Linux, then macOS.

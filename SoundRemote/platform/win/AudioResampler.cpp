@@ -6,12 +6,33 @@
 #include <mftransform.h>
 #include <wmcodecdsp.h>
 
-#include "audio/AudioUtil.h"
+#include <memory>
 
-AudioResampler::AudioResampler(_In_ const WAVEFORMATEXTENSIBLE* inputFormat,
-    _In_ const WAVEFORMATEXTENSIBLE* outputFormat, _In_ boost::asio::streambuf& outBuffer)
-    : outBuffer_(outBuffer) {
+#include "audio/AudioUtil.h"
+#include "platform/win/WaveFormatUtil.h"
+
+AudioResampler::AudioResampler(const Audio::Format& inputFormat,
+    const Audio::Format& outputFormat) {
+    configure(inputFormat, outputFormat);
+}
+
+AudioResampler::~AudioResampler() {
+    if (transform_) {
+        transform_->ProcessMessage(MFT_MESSAGE_NOTIFY_END_STREAMING, NULL);
+        transform_->ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, NULL);
+    }
+}
+
+void AudioResampler::configure(const Audio::Format& inputFormat,
+    const Audio::Format& outputFormat) {
     HRESULT hr;
+    std::unique_ptr<WAVEFORMATEXTENSIBLE, Audio::CoDeleter<WAVEFORMATEXTENSIBLE>> inWaveFormat(
+        createWaveFormat(inputFormat));
+    std::unique_ptr<WAVEFORMATEXTENSIBLE, Audio::CoDeleter<WAVEFORMATEXTENSIBLE>> outWaveFormat(
+        createWaveFormat(outputFormat));
+    if (!inWaveFormat || !outWaveFormat) {
+        throw Audio::Error("AudioResampler::configure: wave format allocation failed");
+    }
     CComPtr<IUnknown> transformUnk;
     hr = transformUnk.CoCreateInstance(__uuidof(CResamplerMediaObject));
     throwOnError(hr, Audio::Location::RESAMPLER_COCREATEINSTANCE);
@@ -29,7 +50,7 @@ AudioResampler::AudioResampler(_In_ const WAVEFORMATEXTENSIBLE* inputFormat,
     hr = MFCreateMediaType(&inMediaType);
     throwOnError(hr, Audio::Location::RESAMPLER_CREATEMEDIATYPE_INPUT);
     hr = MFInitMediaTypeFromWaveFormatEx(inMediaType,
-        reinterpret_cast<const WAVEFORMATEX*>(inputFormat), sizeof(WAVEFORMATEXTENSIBLE));
+        reinterpret_cast<const WAVEFORMATEX*>(inWaveFormat.get()), sizeof(WAVEFORMATEXTENSIBLE));
     throwOnError(hr, Audio::Location::RESAMPLER_INITMEDIATYPE_INPUT);
     hr = transform_->SetInputType(0, inMediaType, 0);
     throwOnError(hr, Audio::Location::RESAMPLER_TRANSFORM_SETINPUTTYPE);
@@ -38,7 +59,7 @@ AudioResampler::AudioResampler(_In_ const WAVEFORMATEXTENSIBLE* inputFormat,
     hr = MFCreateMediaType(&outMediaType);
     throwOnError(hr, Audio::Location::RESAMPLER_CREATEMEDIATYPE_OUTPUT);
     hr = MFInitMediaTypeFromWaveFormatEx(outMediaType,
-        reinterpret_cast<const WAVEFORMATEX*>(outputFormat), sizeof(WAVEFORMATEXTENSIBLE));
+        reinterpret_cast<const WAVEFORMATEX*>(outWaveFormat.get()), sizeof(WAVEFORMATEXTENSIBLE));
     throwOnError(hr, Audio::Location::RESAMPLER_INITMEDIATYPE_OUTPUT);
     transform_->SetOutputType(0, outMediaType, 0);
     throwOnError(hr, Audio::Location::RESAMPLER_TRANSFORM_SETOUTPUTTYPE);
@@ -47,31 +68,24 @@ AudioResampler::AudioResampler(_In_ const WAVEFORMATEXTENSIBLE* inputFormat,
     throwOnError(hr, Audio::Location::RESAMPLER_TRANSFORM_MESSAGE_BEGIN);
     hr = transform_->ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0);
     throwOnError(hr, Audio::Location::RESAMPLER_TRANSFORM_MESSAGE_START);
-    outBufferSizeMultiplier_ = 2 * static_cast<double>(outputFormat->Format.nAvgBytesPerSec) /
-        static_cast<double>(inputFormat->Format.nAvgBytesPerSec);
+    outBufferSizeMultiplier_ = 2 * static_cast<double>(outWaveFormat->Format.nAvgBytesPerSec) /
+        static_cast<double>(inWaveFormat->Format.nAvgBytesPerSec);
 }
 
-AudioResampler::~AudioResampler() {
-    if (transform_) {
-        transform_->ProcessMessage(MFT_MESSAGE_NOTIFY_END_STREAMING, NULL);
-        transform_->ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, NULL);
-    }
-}
-
-void AudioResampler::resample(_In_ const std::span<char>& pcmAudio) {
+void AudioResampler::process(const std::span<const char>& input, std::vector<char>& output) {
     HRESULT hr;
 // Create MediaBuffer with incoming data
     CComPtr<IMFMediaBuffer> inSampleBuffer;
-    hr = MFCreateMemoryBuffer(static_cast<DWORD>(pcmAudio.size_bytes()), &inSampleBuffer);
+    hr = MFCreateMemoryBuffer(static_cast<DWORD>(input.size()), &inSampleBuffer);
     throwOnError(hr, Audio::Location::RESAMPLER_CREATE_INPUT_BUFFER);
     BYTE* inBytes = nullptr;
     hr = inSampleBuffer->Lock(&inBytes, nullptr, nullptr);
     throwOnError(hr, Audio::Location::RESAMPLER_INPUT_BUFFER_LOCK);
-    memcpy(inBytes, pcmAudio.data(), pcmAudio.size_bytes());
+    memcpy(inBytes, input.data(), input.size());
     hr = inSampleBuffer->Unlock();
     throwOnError(hr, Audio::Location::RESAMPLER_INPUT_BUFFER_UNLOCK);
     inBytes = nullptr;
-    hr = inSampleBuffer->SetCurrentLength(static_cast<DWORD>(pcmAudio.size_bytes()));
+    hr = inSampleBuffer->SetCurrentLength(static_cast<DWORD>(input.size()));
     throwOnError(hr, Audio::Location::RESAMPLER_INPUT_BUFFER_SETLENGTH);
 // Create Sample from that MediaBuffer
     CComPtr<IMFSample> inSample;
@@ -95,7 +109,7 @@ void AudioResampler::resample(_In_ const std::span<char>& pcmAudio) {
         (MFT_OUTPUT_STREAM_PROVIDES_SAMPLES | MFT_OUTPUT_STREAM_CAN_PROVIDE_SAMPLES));
     if (!outSampleProvided) {
         const DWORD outSampleBufferSize =
-            static_cast<DWORD>(outBufferSizeMultiplier_ * pcmAudio.size_bytes());
+            static_cast<DWORD>(outBufferSizeMultiplier_ * input.size());
         hr = MFCreateMemoryBuffer(outSampleBufferSize, &outSampleBuffer);
         throwOnError(hr, Audio::Location::RESAMPLER_CREATE_OUTPUT_BUFFER);
         hr = MFCreateSample(&outSample);
@@ -104,7 +118,6 @@ void AudioResampler::resample(_In_ const std::span<char>& pcmAudio) {
         throwOnError(hr, Audio::Location::RESAMPLER_OUTPUT_SAMPLE_ADDBUFFER);
         outputDataBuffer.pSample = outSample;
     }
-    DWORD totalBytesResampled = 0;
     for (;;) {
         DWORD dwStatus = 0;
         hr = transform_->ProcessOutput(0, 1, &outputDataBuffer, &dwStatus);
@@ -129,8 +142,8 @@ void AudioResampler::resample(_In_ const std::span<char>& pcmAudio) {
         BYTE* outBytes = nullptr;
         hr = processedDataBuffer->Lock(&outBytes, nullptr, nullptr);
         throwOnError(hr, Audio::Location::RESAMPLER_PROCESSED_BUFFER_LOCK);
-        outBuffer_.sputn(reinterpret_cast<char*>(outBytes), cbBytes);
-        totalBytesResampled += cbBytes;
+        output.insert(output.end(), reinterpret_cast<const char*>(outBytes),
+            outBytes + cbBytes);
         hr = processedDataBuffer->Unlock();
         throwOnError(hr, Audio::Location::RESAMPLER_PROCESSED_BUFFER_UNLOCK);
     };

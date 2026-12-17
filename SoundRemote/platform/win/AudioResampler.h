@@ -1,23 +1,26 @@
 #pragma once
 
 #include <atlbase.h>
-#include <mmreg.h>
-#include <sal.h>
 
 #include <span>
+#include <vector>
 
-#include <boost/asio/streambuf.hpp>
+#include "portable/AudioFormat.h"
+#include "portable/IResampler.h"
 
 struct IMFTransform;
 
-class AudioResampler {
+class AudioResampler : public IResampler {
 public:
-	AudioResampler(_In_ const WAVEFORMATEXTENSIBLE* inputFormat,
-		_In_ const WAVEFORMATEXTENSIBLE* outputFormat, _In_ boost::asio::streambuf& outBuffer);
-	~AudioResampler();
-    void resample(_In_ const std::span<char>& pcmAudio);
+	AudioResampler(const Audio::Format& inputFormat, const Audio::Format& outputFormat);
+	~AudioResampler() override;
+
+	// IResampler
+
+	void configure(const Audio::Format& inputFormat, const Audio::Format& outputFormat) override;
+	void process(const std::span<const char>& input, std::vector<char>& output) override;
+
 private:
 	CComPtr<IMFTransform> transform_;
-	boost::asio::streambuf& outBuffer_;
 	double outBufferSizeMultiplier_ = 0.0;
 };

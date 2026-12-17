@@ -1,57 +1,25 @@
 #include "CapturePipe.h"
 
-#include <coroutine>
+#include <stdexcept>
 #include <unordered_set>
+#include <vector>
 
-#include "platform/win/AudioCapture.h"
-#include "platform/win/AudioResampler.h"
-#include "AudioUtil.h"
 #include "common/Util.h"
 #include "domain/Clients.h"
 #include "EncoderOpus.h"
 #include "network/Server.h"
 
-struct [[nodiscard]] PipeCoroutine {
-    struct promise_type;
-    using Handle = std::coroutine_handle<promise_type>;
-
-    struct promise_type {
-        PipeCoroutine get_return_object() {
-            return Handle::from_promise(*this);
-        }
-        std::suspend_never initial_suspend() { return {}; }
-        std::suspend_never final_suspend() noexcept { return {}; }
-        void return_void() {}
-        void unhandled_exception() {
-            auto exception = std::current_exception();
-            std::rethrow_exception(exception);
-        }
-    };
-
-    Handle h_;
-    PipeCoroutine(Handle h) :h_{ h } {}
-    ~PipeCoroutine() { /*h_.destroy();*/ }
-    operator Handle() const { return h_; }
-    //PipeCoroutine(const PipeCoroutine&) = delete;
-};
-
 Net::Packet::SequenceNumberType CapturePipe::audioSequenceNumber_ = 1u;
 
 CapturePipe::CapturePipe(
     const std::wstring& deviceId,
+    std::unique_ptr<IAudioCaptureBackend> audioCapture,
+    ResamplerFactory resamplerFactory,
     std::shared_ptr<Server> server,
     boost::asio::io_context& ioContext,
     bool muted
-) : device_(deviceId), server_(server), io_context_(ioContext), muted_(muted) {
-    //throw std::runtime_error("CapturePipe::ctr");
-    Audio::Format requestedFormat;
-    audioCapture_ = std::make_unique<AudioCapture>(deviceId, requestedFormat, ioContext);
-    if (audioCapture_->resampleRequired()) {
-        auto capturedWaveFormat = audioCapture_->capturedWaveFormat();
-        auto requestedWaveFormat = audioCapture_->requestedWaveFormat();
-        audioResampler_ = std::make_unique<AudioResampler>(capturedWaveFormat, requestedWaveFormat,
-            pcmAudioBuffer_);
-    }
+) : io_context_(ioContext), device_(deviceId), audioCapture_(std::move(audioCapture)),
+    resamplerFactory_(std::move(resamplerFactory)), server_(server), muted_(muted) {
     opusInputSize_ = EncoderOpus::getInputSize(
         EncoderOpus::getFrameSize(Audio::Opus::SampleRate::khz_48), Audio::Opus::Channels::stereo);
 }
@@ -61,7 +29,15 @@ CapturePipe::~CapturePipe() {
 }
 
 void CapturePipe::start() {
-    pipeCoro_ = std::make_unique<PipeCoroutine>(process());
+    const bool started = audioCapture_->startCapture(device_, requestedFormat_,
+        [this](std::span<const char> pcmAudio) { onPcm(pcmAudio); });
+    if (!started) {
+        throw std::runtime_error(Util::makeAppErrorText("CapturePipe::start",
+            "audio capture could not be started"));
+    }
+    if (audioCapture_->resampleRequired()) {
+        audioResampler_ = resamplerFactory_(audioCapture_->capturedFormat(), requestedFormat_);
+    }
 }
 
 float CapturePipe::getPeakValue() const {
@@ -100,26 +76,19 @@ void CapturePipe::onClientsUpdate(std::forward_list<ClientInfo> clients) {
     }
 }
 
-PipeCoroutine CapturePipe::process() {
-    //throw std::runtime_error("CapturePipe::process start");
-    auto audioCapture = audioCapture_->capture();
-    for (;;) {
-        auto capturedAudio = co_await audioCapture;
-        if (!muted_) {
-            auto server = server_.lock();
-            if (server && haveClients()) {
-                process(capturedAudio, server);
-            }
-        }
-        //throw std::runtime_error("CapturePipe::process loop");
-        audioCapture.h_();
+void CapturePipe::stop() {
+    if (audioCapture_) {
+        audioCapture_->stopCapture();
     }
+    audioResampler_.reset();
 }
 
-void CapturePipe::stop() {
-    if (pipeCoro_) {
-        pipeCoro_->h_.destroy();
-        pipeCoro_.reset();
+void CapturePipe::onPcm(std::span<const char> pcmAudio) {
+    if (!muted_) {
+        auto server = server_.lock();
+        if (server && haveClients()) {
+            process(pcmAudio, server);
+        }
     }
 }
 
@@ -127,9 +96,13 @@ bool CapturePipe::haveClients() const {
     return !encoders_.empty();
 }
 
-void CapturePipe::process(std::span<char> pcmAudio, std::shared_ptr<Server> server) {
-    if (audioCapture_->resampleRequired()) {
-        audioResampler_->resample(pcmAudio);
+void CapturePipe::process(std::span<const char> pcmAudio, std::shared_ptr<Server> server) {
+    if (audioResampler_) {
+        std::vector<char> resampled;
+        audioResampler_->process(pcmAudio, resampled);
+        if (!resampled.empty()) {
+            pcmAudioBuffer_.sputn(resampled.data(), resampled.size());
+        }
     } else {
         pcmAudioBuffer_.sputn(pcmAudio.data(), pcmAudio.size());
     }

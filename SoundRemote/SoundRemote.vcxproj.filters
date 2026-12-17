@@ -105,6 +105,9 @@
     <ClInclude Include="platform\win\DeviceEventListener.h">
       <Filter>Header Files\Platform</Filter>
     </ClInclude>
+    <ClInclude Include="platform\win\WaveFormatUtil.h">
+      <Filter>Header Files\Platform</Filter>
+    </ClInclude>
     <ClInclude Include="portable\EndpointDevice.h">
       <Filter>Header Files\Portable</Filter>
     </ClInclude>

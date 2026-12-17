@@ -5,6 +5,7 @@
 #include "common/Util.h"
 #include "portable/AudioCodec.h"
 #include "portable/IAudioCaptureBackend.h"
+#include "portable/IDeviceEnumerator.h"
 #include "portable/IHttpFetcher.h"
 #include "portable/IKeystrokeInjector.h"
 #include "portable/IMessageBox.h"
