@@ -1,11 +1,22 @@
 #include "EncoderOpus.h"
 
 #include <set>
+#include <sstream>
 #include <stdexcept>
 
 #include <opus/opus.h>
 
 #include "common/Util.h"
+#include "portable/AudioError.h"
+
+namespace {
+    [[noreturn]] void throwEncoderError(const int errorCode, const char* operation) {
+        std::ostringstream ss;
+        ss << "Opus encoder error (" << operation << "). [" << std::hex << std::showbase
+            << errorCode << ']';
+        throw Audio::Error(ss.str());
+    }
+}
 
 EncoderOpus::EncoderOpus(Audio::Compression compression, Audio::Opus::SampleRate sampleRate,
     Audio::Opus::Channels channels) {
@@ -15,12 +26,12 @@ EncoderOpus::EncoderOpus(Audio::Compression compression, Audio::Opus::SampleRate
     auto opusEncoder = opus_encoder_create(static_cast<int>(sampleRate), static_cast<int>(channels),
         OPUS_APPLICATION_AUDIO, &error);
     if (OPUS_OK != error) {
-        Audio::processError(error, Audio::Location::ENCODER_CREATE);
+        throwEncoderError(error, "create");
     }
     encoder_ = Encoder(opusEncoder, EncoderDeleter());
     auto ret = opus_encoder_ctl(encoder_.get(), OPUS_SET_BITRATE(static_cast<int>(compression)));
     if (ret != OPUS_OK) {
-        Audio::processError(ret, Audio::Location::ENCODER_SET_BITRATE);
+        throwEncoderError(ret, "set bitrate");
     };
 }
 
@@ -34,7 +45,7 @@ int EncoderOpus::encode(const char* pcmAudio, char* encodedPacket) {
         return 0;
     }
     if (encodeResult < 0 || encodeResult > Audio::Opus::maxPacketSize) {
-        Audio::processError(encodeResult, Audio::Location::ENCODER_ENCODE);
+        throwEncoderError(encodeResult, "encode");
     }
     return encodeResult;
 }

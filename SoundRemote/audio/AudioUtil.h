@@ -9,6 +9,7 @@
 
 #include "common/Util.h"
 #include "portable/AudioCodec.h"
+#include "portable/AudioError.h"
 #include "portable/AudioFormat.h"
 #include "portable/EndpointDevice.h"
 
@@ -105,11 +106,6 @@ namespace Audio {
 	};
 
 // Utility classes and structs
-
-	class Error : public std::runtime_error {
-	public:
-		Error(const std::string& what) : std::runtime_error(what) {};
-	};
 
 	// Function object to be used as a deleter with std::unique_ptr to the objects requiring
 	// CoTaskMemFree.
