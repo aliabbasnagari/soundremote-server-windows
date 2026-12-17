@@ -229,9 +229,12 @@ Goal: define the interfaces every platform implements, and de-Windowsify shared 
 >   free of platform headers - CapturePipe.cpp no longer includes any Windows header).
 >   `PipeCoroutine` deleted; `start()` throws if the backend reports a failed start.
 > - `EncoderOpus.h`/`Server.h` now include `portable/AudioCodec.h` instead of `AudioUtil.h`.
-> Remaining for Windows: nothing structural - step 3 verification (loopback/mic capture,
-> hot-plug, peak metering, resampling) needs the Windows regression pass. MF resampler stays
-> on Windows per D4 (soxr lands with the Linux backend); `AudioUtil.cpp` splits and the
+> Remaining for Windows: step 3 verification (loopback/mic capture, hot-plug, peak metering,
+> resampling) needs the Windows regression pass. Per D4 the resampler is soxr on *all*
+> platforms - the MF resampler stays wired in until the regression pass validates the
+> capture inversion in isolation, then a dedicated increment swaps the Windows factory to a
+> shared `SoxrResampler` (unit-testable without audio hardware) and deletes the MF code;
+> Linux/macOS use `SoxrResampler` from day one. `AudioUtil.cpp` splits and the
 > `Devices`/UI rewiring onto `IDeviceEnumerator` come with Phase 5.
 
 Goal: working audio capture + resampling + Opus encode on all three platforms.
