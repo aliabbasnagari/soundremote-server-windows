@@ -1,6 +1,7 @@
 #pragma once
 
 #include <objbase.h>
+#include <ks.h>
 #include <ksmedia.h>
 #include <mmreg.h>
 
@@ -59,18 +60,14 @@ inline Audio::Format toAudioFormat(const WAVEFORMATEXTENSIBLE& waveFormat) {
 	format.sampleRate = waveFormat.Format.nSamplesPerSec;
 	format.channelCount = waveFormat.Format.nChannels;
 	format.sampleSize = waveFormat.Format.wBitsPerSample;
-	switch (waveFormat.SubFormat) {
-	case KSDATAFORMAT_SUBTYPE_IEEE_FLOAT:
+	if (IsEqualGUID(waveFormat.SubFormat, KSDATAFORMAT_SUBTYPE_IEEE_FLOAT)) {
 		format.sampleType = Audio::SampleType::Float;
-		break;
-	case KSDATAFORMAT_SUBTYPE_PCM:
+	} else if (IsEqualGUID(waveFormat.SubFormat, KSDATAFORMAT_SUBTYPE_PCM)) {
 		// WAVEFORMATEXTENSIBLE does not distinguish signed from unsigned integer PCM;
 		// the WASAPI convention is signed integers.
 		format.sampleType = Audio::SampleType::SignedInt;
-		break;
-	default:
+	} else {
 		format.sampleType = Audio::SampleType::Unknown;
-		break;
 	}
 	// PCM wave formats are little-endian.
 	format.byteOrder = Util::Endian::Little;
