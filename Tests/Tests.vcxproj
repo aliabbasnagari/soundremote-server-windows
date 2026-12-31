@@ -156,7 +156,6 @@
     <ClCompile Include="DevicesTest.cpp" />
     <ClCompile Include="EncoderOpusTest.cpp" />
     <ClCompile Include="header_tests\AudioCaptureHTest.cpp" />
-    <ClCompile Include="header_tests\AudioResamplerHTest.cpp" />
     <ClCompile Include="header_tests\AudioUtilHTest.cpp" />
     <ClCompile Include="header_tests\CapturePipeHTest.cpp" />
     <ClCompile Include="header_tests\ClientsHTest.cpp" />

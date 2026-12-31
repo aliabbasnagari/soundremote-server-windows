@@ -94,7 +94,6 @@ if(WIN32)
 	add_executable(SoundRemote WIN32
 		SoundRemote/SoundRemoteApp.cpp
 		SoundRemote/platform/win/AudioCapture.cpp
-		SoundRemote/platform/win/AudioResampler.cpp
 		SoundRemote/audio/CapturePipe.cpp
 		SoundRemote/platform/win/DeviceEventListener.cpp
 		SoundRemote/network/Server.cpp
@@ -132,7 +131,6 @@ if(WIN32)
 		Tests/SoxrResamplerTest.cpp
 		Tests/UtilTest.cpp
 		Tests/header_tests/AudioCaptureHTest.cpp
-		Tests/header_tests/AudioResamplerHTest.cpp
 		Tests/header_tests/AudioUtilHTest.cpp
 		Tests/header_tests/CapturePipeHTest.cpp
 		Tests/header_tests/ClientsHTest.cpp

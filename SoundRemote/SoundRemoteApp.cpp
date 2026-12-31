@@ -12,8 +12,8 @@ processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 #include <boost/asio/post.hpp>
 
 #include "audio/CapturePipe.h"
+#include "audio/SoxrResampler.h"
 #include "platform/win/AudioCapture.h"
-#include "platform/win/AudioResampler.h"
 #include "platform/win/DeviceEventListener.h"
 #include "common/AppMessages.h"
 #include "common/Util.h"
@@ -252,7 +252,7 @@ void SoundRemoteApp::startCapture(const std::wstring& deviceId) {
         deviceId,
         std::make_unique<AudioCapture>(ioContext_),
         [](const Audio::Format& inputFormat, const Audio::Format& outputFormat) {
-            return std::make_unique<AudioResampler>(inputFormat, outputFormat);
+            return std::make_unique<SoxrResampler>(inputFormat, outputFormat);
         },
         server_, ioContext_, muted_);
     clients_->addClientsListener(std::bind(&CapturePipe::onClientsUpdate, capturePipe_.get(), _1));

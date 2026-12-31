@@ -20,9 +20,6 @@
     <ClCompile Include="header_tests\NetUtilHTest.cpp">
       <Filter>Header Tests</Filter>
     </ClCompile>
-    <ClCompile Include="header_tests\AudioResamplerHTest.cpp">
-      <Filter>Header Tests</Filter>
-    </ClCompile>
     <ClCompile Include="header_tests\AudioUtilHTest.cpp">
       <Filter>Header Tests</Filter>
     </ClCompile>

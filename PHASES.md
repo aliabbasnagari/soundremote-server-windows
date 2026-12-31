@@ -229,13 +229,17 @@ Goal: define the interfaces every platform implements, and de-Windowsify shared 
 >   free of platform headers - CapturePipe.cpp no longer includes any Windows header).
 >   `PipeCoroutine` deleted; `start()` throws if the backend reports a failed start.
 > - `EncoderOpus.h`/`Server.h` now include `portable/AudioCodec.h` instead of `AudioUtil.h`.
-> Remaining for Windows: step 3 verification (loopback/mic capture, hot-plug, peak metering,
-> resampling) needs the Windows regression pass. Per D4 the resampler is soxr on *all*
-> platforms - the MF resampler stays wired in until the regression pass validates the
-> capture inversion in isolation, then a dedicated increment swaps the Windows factory to a
-> shared `SoxrResampler` (unit-testable without audio hardware) and deletes the MF code;
-> Linux/macOS use `SoxrResampler` from day one. `AudioUtil.cpp` splits and the
-> `Devices`/UI rewiring onto `IDeviceEnumerator` come with Phase 5.
+> Third increment: the Windows regression pass validated the capture inversion (loopback and
+> mic capture, hot-plug, peak metering, resampling on a 44.1 kHz/mono device, mute/client
+> toggles - user-verified, CI green). Per D4 the shared `SoxrResampler` (`audio/`) is now the
+> only resampler: soxr (HQ quality, dither disabled - the signal is re-quantized by the lossy
+> encoder) does rate/format conversion; nearest-channel upmix and averaged downmix run around
+> it because soxr resamples a fixed channel count. soxr consumes all input but emits it in
+> bursts with a bounded startup hold, which `CapturePipe`'s buffer smooths over; 9 unit tests
+> cover rate ratios, channel and format conversion, empty/partial input, and reconfiguration.
+> The MF `AudioResampler` and its header test are deleted; Windows and every other platform
+> now resample identically. `AudioUtil.cpp` splits and the `Devices`/UI rewiring onto
+> `IDeviceEnumerator` come with Phase 5.
 
 Goal: working audio capture + resampling + Opus encode on all three platforms.
 Order within phase: Windows first (preserve behavior), then Linux, then macOS.

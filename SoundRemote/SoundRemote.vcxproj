@@ -198,7 +198,6 @@
     <ClInclude Include="network\Server.h" />
     <ClInclude Include="network\UpdateChecker.h" />
     <ClInclude Include="platform\win\AudioCapture.h" />
-    <ClInclude Include="platform\win\AudioResampler.h" />
     <ClInclude Include="platform\win\DeviceEventListener.h" />
     <ClInclude Include="platform\win\WaveFormatUtil.h" />
     <ClInclude Include="portable\EndpointDevice.h" />
@@ -222,7 +221,6 @@
     <ClCompile Include="network\Server.cpp" />
     <ClCompile Include="network\UpdateChecker.cpp" />
     <ClCompile Include="platform\win\AudioCapture.cpp" />
-    <ClCompile Include="platform\win\AudioResampler.cpp" />
     <ClCompile Include="platform\win\DeviceEventListener.cpp" />
     <ClCompile Include="Settings.cpp" />
     <ClCompile Include="SoundRemoteApp.cpp" />

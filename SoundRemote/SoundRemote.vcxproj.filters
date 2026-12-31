@@ -102,9 +102,6 @@
     <ClInclude Include="platform\win\AudioCapture.h">
       <Filter>Header Files\Platform</Filter>
     </ClInclude>
-    <ClInclude Include="platform\win\AudioResampler.h">
-      <Filter>Header Files\Platform</Filter>
-    </ClInclude>
     <ClInclude Include="platform\win\DeviceEventListener.h">
       <Filter>Header Files\Platform</Filter>
     </ClInclude>
@@ -162,9 +159,6 @@
       <Filter>Source Files\Network</Filter>
     </ClCompile>
     <ClCompile Include="platform\win\AudioCapture.cpp">
-      <Filter>Source Files\Platform</Filter>
-    </ClCompile>
-    <ClCompile Include="platform\win\AudioResampler.cpp">
       <Filter>Source Files\Platform</Filter>
     </ClCompile>
     <ClCompile Include="platform\win\DeviceEventListener.cpp">
