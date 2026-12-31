@@ -5,6 +5,7 @@
     "boost-json",
     "simpleini",
     "opus",
+    "soxr",
     "gtest"
   ]
 }

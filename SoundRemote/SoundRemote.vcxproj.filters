@@ -84,6 +84,9 @@
     <ClInclude Include="audio\EncoderOpus.h">
       <Filter>Header Files\Audio</Filter>
     </ClInclude>
+    <ClInclude Include="audio\SoxrResampler.h">
+      <Filter>Header Files\Audio</Filter>
+    </ClInclude>
     <ClInclude Include="network\NetDefines.h">
       <Filter>Header Files\Network</Filter>
     </ClInclude>
@@ -144,6 +147,9 @@
       <Filter>Source Files\Audio</Filter>
     </ClCompile>
     <ClCompile Include="audio\EncoderOpus.cpp">
+      <Filter>Source Files\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="audio\SoxrResampler.cpp">
       <Filter>Source Files\Audio</Filter>
     </ClCompile>
     <ClCompile Include="network\NetUtil.cpp">

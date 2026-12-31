@@ -39,6 +39,25 @@ if(WIN32)
 	find_package(Opus CONFIG REQUIRED)
 	find_package(SimpleIni CONFIG REQUIRED)
 
+	# soxr ships no CMake package config (vcpkg only installs pkg-config metadata),
+	# so build an imported target from the installed headers and library.
+	find_path(SOXR_INCLUDE_DIR "soxr.h")
+	find_library(SOXR_LIBRARY_RELEASE "soxr")
+	find_library(SOXR_LIBRARY_DEBUG "soxr" HINTS "${SOXR_INCLUDE_DIR}/../debug/lib" NO_DEFAULT_PATH)
+	if(NOT SOXR_INCLUDE_DIR OR NOT SOXR_LIBRARY_RELEASE)
+		message(FATAL_ERROR "soxr not found (expected via vcpkg)")
+	endif()
+	if(NOT SOXR_LIBRARY_DEBUG)
+		set(SOXR_LIBRARY_DEBUG "${SOXR_LIBRARY_RELEASE}")
+	endif()
+	if(NOT TARGET soxr::soxr)
+		add_library(soxr::soxr UNKNOWN IMPORTED)
+		set_target_properties(soxr::soxr PROPERTIES
+			IMPORTED_LOCATION "${SOXR_LIBRARY_RELEASE}"
+			IMPORTED_LOCATION_DEBUG "${SOXR_LIBRARY_DEBUG}"
+			INTERFACE_INCLUDE_DIRECTORIES "${SOXR_INCLUDE_DIR}")
+	endif()
+
 	# Shared domain code, linked by both the app and the test suite.
 	# Mirrors the object list Tests.vcxproj links today; grows into the
 	# portable/ layer in Phase 2 of the cross-platform plan (PHASES.md).
@@ -46,6 +65,7 @@ if(WIN32)
 		SoundRemote/Settings.cpp
 		SoundRemote/audio/AudioUtil.cpp
 		SoundRemote/audio/EncoderOpus.cpp
+		SoundRemote/audio/SoxrResampler.cpp
 		SoundRemote/common/Util.cpp
 		SoundRemote/domain/Clients.cpp
 		SoundRemote/domain/Devices.cpp
@@ -66,6 +86,7 @@ if(WIN32)
 	target_link_libraries(soundremote_core PUBLIC
 		Boost::boost
 		Opus::opus
+		soxr::soxr
 		SimpleIni::SimpleIni
 		iphlpapi
 	)
@@ -108,6 +129,7 @@ if(WIN32)
 		Tests/KeystrokeTest.cpp
 		Tests/NetUtilTest.cpp
 		Tests/SettingsTest.cpp
+		Tests/SoxrResamplerTest.cpp
 		Tests/UtilTest.cpp
 		Tests/header_tests/AudioCaptureHTest.cpp
 		Tests/header_tests/AudioResamplerHTest.cpp
@@ -124,6 +146,7 @@ if(WIN32)
 		Tests/header_tests/ServerHTest.cpp
 		Tests/header_tests/SettingsHTest.cpp
 		Tests/header_tests/SoundRemoteAppHTest.cpp
+		Tests/header_tests/SoxrResamplerHTest.cpp
 		Tests/header_tests/UpdateCheckerHTest.cpp
 		Tests/header_tests/UtilHTest.cpp
 	)

@@ -53,6 +53,12 @@
     <ClCompile Include="header_tests\SoundRemoteAppHTest.cpp">
       <Filter>Header Tests</Filter>
     </ClCompile>
+    <ClCompile Include="header_tests\PortableInterfacesHTest.cpp">
+      <Filter>Header Tests</Filter>
+    </ClCompile>
+    <ClCompile Include="header_tests\SoxrResamplerHTest.cpp">
+      <Filter>Header Tests</Filter>
+    </ClCompile>
     <ClCompile Include="header_tests\UtilHTest.cpp">
       <Filter>Header Tests</Filter>
     </ClCompile>
@@ -62,6 +68,7 @@
     </ClCompile>
     <ClCompile Include="UtilTest.cpp" />
     <ClCompile Include="SettingsTest.cpp" />
+    <ClCompile Include="SoxrResamplerTest.cpp" />
     <ClCompile Include="header_tests\DevicesHTest.cpp">
       <Filter>Header Tests</Filter>
     </ClCompile>
