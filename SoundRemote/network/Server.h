@@ -1,9 +1,11 @@
 #pragma once
 
 #include <forward_list>
+#include <functional>
 #include <memory>
 #include <span>
 #include <unordered_map>
+#include <vector>
 
 #include <boost/asio/awaitable.hpp>
 #include <boost/asio/io_context.hpp>

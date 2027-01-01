@@ -12,6 +12,7 @@
 #include "portable/AudioError.h"
 #include "portable/AudioFormat.h"
 #include "portable/EndpointDevice.h"
+#include "portable/IDeviceEnumerator.h"
 
 #define EXIT_ON_ERROR(hres)  \
               if (FAILED(hres)) { goto Exit; }
@@ -123,16 +124,15 @@ namespace Audio {
 
 // Functions
 
-	std::list<EndpointDevice>getEndpointDevices(const EDataFlow dataFlow);
+	std::list<EndpointDevice>getEndpointDevices(const DeviceFlow flow);
 
 	/// <summary>
 	/// Gets default device id string.
 	/// </summary>
-	/// <param name="flow"><c>EDataFlow::eCapture</c> or <c>EDataFlow::eRender</c>.</param>
 	/// <returns>
 	/// Device id or empty <c>std::optional</c> if failed to get default device id.
 	/// </returns>
-	std::optional<std::wstring> getDefaultDeviceId(EDataFlow flow);
+	std::optional<std::wstring> getDefaultDeviceId(DeviceFlow flow);
 
 	void registerEndpointListener(IMMNotificationClient* listener);
 	void unregisterEndpointListener(IMMNotificationClient* listener);

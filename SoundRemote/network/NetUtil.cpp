@@ -9,6 +9,7 @@
 #include <sys/socket.h>
 #endif
 
+#include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <memory>

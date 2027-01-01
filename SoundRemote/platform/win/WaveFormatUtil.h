@@ -27,15 +27,20 @@ inline WAVEFORMATEXTENSIBLE* createWaveFormat(const Audio::Format& format) {
 	result->Format.nAvgBytesPerSec = result->Format.nSamplesPerSec * result->Format.nBlockAlign;
 	result->Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
 	result->Samples.wValidBitsPerSample = result->Format.wBitsPerSample;
-	switch (format.channelCount) {
-	case 1:
-		result->dwChannelMask = KSAUDIO_SPEAKER_MONO;
-		break;
-	case 2:
-		result->dwChannelMask = KSAUDIO_SPEAKER_STEREO;
-		break;
-	default:
-		result->dwChannelMask = 0;
+	if (format.channelMask != 0) {
+		// Audio::Speaker values are the same as SPEAKER_*
+		result->dwChannelMask = format.channelMask;
+	} else {
+		switch (format.channelCount) {
+		case 1:
+			result->dwChannelMask = KSAUDIO_SPEAKER_MONO;
+			break;
+		case 2:
+			result->dwChannelMask = KSAUDIO_SPEAKER_STEREO;
+			break;
+		default:
+			result->dwChannelMask = 0;
+		}
 	}
 	switch (format.sampleType) {
 	case Audio::SampleType::SignedInt:
@@ -53,17 +58,24 @@ inline WAVEFORMATEXTENSIBLE* createWaveFormat(const Audio::Format& format) {
 }
 
 /// <summary>
-/// Converts a <c>WAVEFORMATEXTENSIBLE</c> structure to an <c>Audio::Format</c>.
+/// Converts a <c>WAVEFORMATEXTENSIBLE</c> structure to an <c>Audio::Format</c>. Fields past
+/// <c>Format</c> are only read if <c>Format.wFormatTag</c> says they are present.
 /// </summary>
 inline Audio::Format toAudioFormat(const WAVEFORMATEXTENSIBLE& waveFormat) {
 	Audio::Format format;
 	format.sampleRate = waveFormat.Format.nSamplesPerSec;
 	format.channelCount = waveFormat.Format.nChannels;
 	format.sampleSize = waveFormat.Format.wBitsPerSample;
-	if (IsEqualGUID(waveFormat.SubFormat, KSDATAFORMAT_SUBTYPE_IEEE_FLOAT)) {
+	const bool extensible = WAVE_FORMAT_EXTENSIBLE == waveFormat.Format.wFormatTag;
+	if (extensible) {
+		format.channelMask = waveFormat.dwChannelMask;
+	}
+	if (extensible ? IsEqualGUID(waveFormat.SubFormat, KSDATAFORMAT_SUBTYPE_IEEE_FLOAT)
+		: WAVE_FORMAT_IEEE_FLOAT == waveFormat.Format.wFormatTag) {
 		format.sampleType = Audio::SampleType::Float;
-	} else if (IsEqualGUID(waveFormat.SubFormat, KSDATAFORMAT_SUBTYPE_PCM)) {
-		// WAVEFORMATEXTENSIBLE does not distinguish signed from unsigned integer PCM;
+	} else if (extensible ? IsEqualGUID(waveFormat.SubFormat, KSDATAFORMAT_SUBTYPE_PCM)
+		: WAVE_FORMAT_PCM == waveFormat.Format.wFormatTag) {
+		// Wave formats do not distinguish signed from unsigned integer PCM;
 		// the WASAPI convention is signed integers.
 		format.sampleType = Audio::SampleType::SignedInt;
 	} else {

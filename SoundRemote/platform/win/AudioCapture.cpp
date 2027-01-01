@@ -4,8 +4,7 @@
 #include <endpointvolume.h>
 #include <mmdeviceapi.h>
 
-#include <boost/asio/error.hpp>
-
+#include <cassert>
 #include <cmath>
 
 #include "common/Util.h"
@@ -45,8 +44,7 @@ namespace {
     };
 };
 
-AudioCapture::AudioCapture(boost::asio::io_context& ioContext)
-    : ioContext_(ioContext), timer_(ioContext, std::chrono::steady_clock::now()) {
+AudioCapture::AudioCapture(boost::asio::io_context& ioContext) : timer_(ioContext) {
 }
 
 AudioCapture::~AudioCapture() {
@@ -181,12 +179,13 @@ bool AudioCapture::startCapture(
     hr = audioClient_->Start();
     Audio::throwOnError(hr, Audio::Location::CAPTURE_AC_START);
 
-    scheduleTimer();
+    timer_.start(timerPeriod_, [this]() { drainPackets(); });
     return true;
 }
 
 void AudioCapture::stopCapture() {
     capturing_ = false;
+    timer_.stop();
     if (audioClient_) {
         const HRESULT hr = audioClient_->Stop();
         if (FAILED(hr)) {
@@ -194,7 +193,6 @@ void AudioCapture::stopCapture() {
             Util::showError(Audio::audioErrorText(hr, Audio::Location::CAPTURE_AC_STOP));
         }
     }
-    timer_.cancel();
 }
 
 void AudioCapture::drainPackets() {
@@ -234,27 +232,6 @@ void AudioCapture::drainPackets() {
 
         hr = captureClient_->GetNextPacketSize(&packetLength);
         Audio::throwOnError(hr, Audio::Location::CAPTURE_ACC_GETNEXTPACKETSIZE);
-    }
-}
-
-void AudioCapture::scheduleTimer() {
-    timer_.expires_at(timer_.expiry() + timerPeriod_);
-    timer_.async_wait([this](const boost::system::error_code& ec) { onTimer(ec); });
-}
-
-void AudioCapture::onTimer(const boost::system::error_code& ec) {
-    if (ec) {
-        if (ec != boost::asio::error::operation_aborted) {
-            throw std::runtime_error(Util::makeAppErrorText("Timer1", ec.what()));
-        }
-        return;
-    }
-    if (!capturing_) {
-        return;
-    }
-    drainPackets();
-    if (capturing_) {
-        scheduleTimer();
     }
 }
 

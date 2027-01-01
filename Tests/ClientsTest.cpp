@@ -3,6 +3,7 @@
 #include <functional>
 #include <memory>
 #include <thread>
+#include <vector>
 
 #include "pch.h"
 #include "domain/Clients.h"
@@ -27,7 +28,7 @@ namespace {
             clients_ = std::make_unique<Clients>();
         }
 		void TearDown() override {
-			clients_.release();
+			clients_.reset();
 		}
         std::unique_ptr<Clients> clients_;
     };
@@ -64,10 +65,11 @@ namespace {
 				clients_->add(make_address_v4(address), Audio::Compression::none);
 			}
 		};
-		std::vector<std::jthread> threads(threadCount);
+		std::vector<std::thread> threads;
 		for (auto i = 0; i < operationCount; i+= operationsPerThread) {
 			threads.emplace_back(addClients, i);
 		}
+		for (auto&& thread : threads) { thread.join(); }
 	}
 
 	TEST_F(ClientsTest, SetCompression) {
@@ -101,10 +103,11 @@ namespace {
 			barrier.arrive_and_wait();
 			clients_->setCompression(address, compression);
 		};
-		std::vector<std::jthread> threads(threadCount);
+		std::vector<std::thread> threads;
 		for (auto&& c : compressions) {
 			threads.emplace_back(compressionsSetter, c);
 		}
+		for (auto&& thread : threads) { thread.join(); }
 	}
 
 	TEST_F(ClientsTest, Remove) {
@@ -129,9 +132,10 @@ namespace {
 				clients_->remove(make_address_v4(address));
 			}
 		};
-		std::vector<std::jthread> threads(threadCount);
+		std::vector<std::thread> threads;
 		for (auto i = 0; i < operationCount; i += operationsPerThread) {
 			threads.emplace_back(removeClients, i);
 		}
+		for (auto&& thread : threads) { thread.join(); }
 	}
 }

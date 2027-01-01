@@ -1,17 +1,18 @@
 #pragma once
 
-#include <mmdeviceapi.h>
-
 #include <functional>
 #include <list>
 #include <optional>
+#include <string>
+#include <unordered_map>
 
 #include "portable/EndpointDevice.h"
+#include "portable/IDeviceEnumerator.h"
 #include "ui/DeviceUIState.h"
 
 class Devices {
 public:
-	using GetDevicesFunction = std::function<std::list<EndpointDevice>(EDataFlow)>;
+	using GetDevicesFunction = std::function<std::list<EndpointDevice>(DeviceFlow)>;
 
 	static constexpr auto defaultPlaybackDeviceKey = -1;
 	static constexpr auto defaultRecordingDeviceKey = -2;
@@ -48,7 +49,7 @@ public:
 		std::function<std::wstring()> loadDevice,
 		std::function<void(std::wstring)> saveDevice,
 		GetDevicesFunction getEndpointDevices,
-		std::function<std::optional<std::wstring>(EDataFlow)> getDefaultDeviceId,
+		std::function<std::optional<std::wstring>(DeviceFlow)> getDefaultDeviceId,
 		std::function<void(const std::list<DeviceUIState>& devices, std::optional<int> key)>
 			deviceListUpdateCallback,
 		std::function<void(std::optional<int> key)> deviceKeyUpdateCallback,
@@ -86,12 +87,12 @@ public:
 	/// <summary>
 	/// To be called when a default device has changed.
 	/// </summary>
-	/// <param name="flow">- changed default device <c>EDataFlow</c></param>
+	/// <param name="flow">- changed default device <c>DeviceFlow</c></param>
 	/// <param name="newDeviceId">
 	/// - new default device id or an empty <c>optional</c> if no default device is available.
 	/// </param>
 	void onDefaultDeviceChanged(
-		const EDataFlow flow,
+		const DeviceFlow flow,
 		const std::optional<std::wstring>& newDeviceId
 	);
 
@@ -136,7 +137,7 @@ private:
 	std::function<std::wstring()> loadDevice_;
 	std::function<void(std::wstring deviceId)> saveDevice_;
 	GetDevicesFunction getEndpointDevices_;
-	std::function<std::optional<std::wstring>(EDataFlow flow)> getDefaultDeviceId_;
+	std::function<std::optional<std::wstring>(DeviceFlow flow)> getDefaultDeviceId_;
 	std::function<void(const std::list<DeviceUIState>& devices, std::optional<int> deviceKey)>
 		listUpdate_;
 	std::function<void(std::optional<int> deviceKey)> keyUpdate_;

@@ -4,7 +4,7 @@ Devices::Devices(
     std::function<std::wstring()> loadDevice,
     std::function<void(std::wstring)> saveDevice,
     GetDevicesFunction getEndpointDevices,
-    std::function<std::optional<std::wstring>(EDataFlow)> getDefaultDeviceId,
+    std::function<std::optional<std::wstring>(DeviceFlow)> getDefaultDeviceId,
     std::function<void(const std::list<DeviceUIState>&, std::optional<int>)> 
         deviceListUpdateCallback,
     std::function<void(std::optional<int>)> deviceKeyUpdateCallback,
@@ -146,17 +146,17 @@ void Devices::onDeviceRemoved(const std::wstring& removedDeviceId) {
 }
 
 void Devices::onDefaultDeviceChanged(
-    const EDataFlow flow,
+    const DeviceFlow flow,
     const std::optional<std::wstring>& newDeviceId
 ) {
     // Not updating device key when newDeviceId is empty because it should've already been set to
     // nullopt by the preceding onDeviceRemoved handler.
-    if (flow == eRender) {
+    if (flow == DeviceFlow::render) {
         if (currentDeviceKey_ == defaultPlaybackDeviceKey) {
             idUpdate_(newDeviceId);
         }
         currentDefaultPlaybackDeviceId_ = newDeviceId;
-    } else if (flow == eCapture) {
+    } else if (flow == DeviceFlow::capture) {
         if (currentDeviceKey_ == defaultRecordingDeviceKey) {
             idUpdate_(newDeviceId);
         }
@@ -173,22 +173,22 @@ std::list<DeviceUIState> Devices::initDeviceList() {
     int key = 1;
     std::list<DeviceUIState> result;
 
-    const auto playbackDevices = getEndpointDevices_(eRender);
+    const auto playbackDevices = getEndpointDevices_(DeviceFlow::render);
     if (!playbackDevices.empty()) {
-        currentDefaultPlaybackDeviceId_ = getDefaultDeviceId_(eRender);
-        result.emplace_back(defaultPlaybackDeviceKey);
+        currentDefaultPlaybackDeviceId_ = getDefaultDeviceId_(DeviceFlow::render);
+        result.push_back({ defaultPlaybackDeviceKey, {} });
         for (auto&& endpointDevice: playbackDevices) {
-            result.emplace_back(key, endpointDevice.name);
+            result.push_back({ key, endpointDevice.name });
             deviceIds_[key] = endpointDevice.id;
             key++;
         }
     }
-    const auto recordingDevices = getEndpointDevices_(eCapture);
+    const auto recordingDevices = getEndpointDevices_(DeviceFlow::capture);
     if (!recordingDevices.empty()) {
-        currentDefaultRecordingDeviceId_ = getDefaultDeviceId_(eCapture);
-        result.emplace_back(defaultRecordingDeviceKey);
+        currentDefaultRecordingDeviceId_ = getDefaultDeviceId_(DeviceFlow::capture);
+        result.push_back({ defaultRecordingDeviceKey, {} });
         for (auto&& endpointDevice: recordingDevices) {
-            result.emplace_back(key, endpointDevice.name);
+            result.push_back({ key, endpointDevice.name });
             deviceIds_[key] = endpointDevice.id;
             key++;
         }

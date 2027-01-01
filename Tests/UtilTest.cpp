@@ -32,6 +32,25 @@ namespace {
 		Util::setMessageBox(nullptr);
 	}
 
+	TEST(UtilTest, ConvertsBetweenWideAndUtf8) {
+		// 1, 2, 3 and 4 byte characters, the last one is a surrogate pair in UTF-16
+		const std::wstring wide = L"a\u00E9\u20AC\U0001F3A7";
+		const std::string utf8 = "a\xC3\xA9\xE2\x82\xAC\xF0\x9F\x8E\xA7";
+
+		EXPECT_EQ(Util::toUtf8(wide), utf8);
+		EXPECT_EQ(Util::fromUtf8(utf8), wide);
+		EXPECT_EQ(Util::toUtf8(L""), "");
+		EXPECT_EQ(Util::fromUtf8(""), L"");
+	}
+
+	TEST(UtilTest, ReplacesInvalidUtf8) {
+		// Stray continuation byte, truncated character, overlong encoding, surrogate
+		EXPECT_EQ(Util::fromUtf8("a\x80" "b"), L"a\uFFFD" L"b");
+		EXPECT_EQ(Util::fromUtf8("\xE2\x82"), L"\uFFFD\uFFFD");
+		EXPECT_EQ(Util::fromUtf8("\xC0\xAF"), L"\uFFFD\uFFFD");
+		EXPECT_EQ(Util::fromUtf8("\xED\xA0\x80"), L"\uFFFD\uFFFD\uFFFD");
+	}
+
 	class IsNewerVersion : public testing::TestWithParam<VersionParams> {
 	public:	
 		void SetUp() override { params = GetParam(); }

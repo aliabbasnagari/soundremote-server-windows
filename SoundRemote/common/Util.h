@@ -59,6 +59,18 @@ struct Util {
     static std::string makeFatalErrorText(ErrorCode ec);
 
     /// <summary>
+    /// Converts a wide string (UTF-16 on Windows, UTF-32 elsewhere) to UTF-8. Invalid code units
+    /// are replaced with U+FFFD.
+    /// </summary>
+    static std::string toUtf8(const std::wstring& text);
+
+    /// <summary>
+    /// Converts UTF-8 to a wide string (UTF-16 on Windows, UTF-32 elsewhere). Invalid bytes are
+    /// replaced with U+FFFD.
+    /// </summary>
+    static std::wstring fromUtf8(const std::string& text);
+
+    /// <summary>
     /// Compares two versions. Versions must have at least 3 numeric parts divided by a "."
     /// and an optional 4th numeric part.
     /// If one of the versions has a text suffix, it is considered smaller:

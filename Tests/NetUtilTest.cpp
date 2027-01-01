@@ -1,3 +1,4 @@
+#include <array>
 #include <vector>
 #include <sstream>
 #include <tuple>
@@ -15,7 +16,7 @@ namespace {
 		return result;
 	}
 
-	constexpr char audioDataArr[]{ 0xFAu, 0xFBu, 0x01u, 0x12u };
+	constexpr char audioDataArr[]{ static_cast<char>(0xFA), static_cast<char>(0xFB), 0x01, 0x12 };
 	constexpr std::span<const char> audioData{ audioDataArr };
 }
 

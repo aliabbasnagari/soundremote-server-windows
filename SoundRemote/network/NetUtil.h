@@ -1,3 +1,5 @@
+#pragma once
+
 #include <forward_list>
 #include <optional>
 #include <span>

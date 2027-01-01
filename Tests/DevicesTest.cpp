@@ -12,16 +12,16 @@ namespace {
 				// saveDevice
 				[this](std::wstring id) { savedDeviceId = id; },
 				// getEndpointDevices
-				[this](EDataFlow flow) {
-					if (flow == eRender) {
+				[this](DeviceFlow flow) {
+					if (flow == DeviceFlow::render) {
 						return playbackEndpointDevices;
 					} else {
 						return recordingEndpointDevices;
 					}
 				},
 				// getDefaultDeviceId
-				[this](EDataFlow flow) -> std::optional<std::wstring> {
-					return (flow == eRender)
+				[this](DeviceFlow flow) -> std::optional<std::wstring> {
+					return (flow == DeviceFlow::render)
 						? getDefaultPlaybackDeviceId()
 						: getDefaultRecordingDeviceId();
 				},
@@ -42,7 +42,7 @@ namespace {
 		}
 
 		void TearDown() override {
-			devices_.release();
+			devices_.reset();
 		}
 
 		std::unique_ptr<Devices> devices_;
@@ -199,6 +199,38 @@ namespace {
 		EXPECT_FALSE(loadResult);
 		EXPECT_FALSE(deviceKey);
 		EXPECT_FALSE(deviceId);
+	}
+
+	// loadDevice()
+	// - when the default playback device was removed before a new one was chosen
+	// - and there is a new default playback device now
+	// - loads the new default playback device
+	TEST_F(DevicesTest, loadDeviceLoadsNewDefaultPlaybackDeviceAfterRemoval) {
+		std::optional<std::wstring> defaultId = L"playback_0_id";
+		std::optional<std::wstring> loadedId;
+		Devices devices(
+			[] { return std::wstring(Devices::defaultPlaybackDeviceId); },
+			[](std::wstring) {},
+			[&](DeviceFlow flow) {
+				return DeviceFlow::render == flow ? playbackEndpointDevices : recordingEndpointDevices;
+			},
+			[&](DeviceFlow flow) {
+				return DeviceFlow::render == flow ? defaultId : std::optional<std::wstring>();
+			},
+			[](const std::list<DeviceUIState>&, std::optional<int>) {},
+			[](std::optional<int>) {},
+			[&](std::optional<std::wstring> id) { loadedId = id; }
+		);
+		ASSERT_TRUE(devices.loadDevice());
+
+		playbackEndpointDevices.pop_front();
+		defaultId.reset();
+		devices.onDeviceRemoved(L"playback_0_id");
+		EXPECT_FALSE(loadedId);
+		devices.onDefaultDeviceChanged(DeviceFlow::render, L"playback_1_id");
+
+		EXPECT_TRUE(devices.loadDevice());
+		EXPECT_EQ(L"playback_1_id", loadedId);
 	}
 
 	// --- selectDefaultDevice ---
@@ -589,7 +621,7 @@ namespace {
 		devices_->onDeviceSelected(Devices::defaultPlaybackDeviceKey);
 		EXPECT_TRUE(deviceId);
 
-		devices_->onDefaultDeviceChanged(eRender, std::nullopt);
+		devices_->onDefaultDeviceChanged(DeviceFlow::render, std::nullopt);
 
 		EXPECT_FALSE(deviceId);
 	}
@@ -601,7 +633,7 @@ namespace {
 		devices_->onDeviceSelected(Devices::defaultRecordingDeviceKey);
 		EXPECT_TRUE(deviceId);
 
-		devices_->onDefaultDeviceChanged(eCapture, std::nullopt);
+		devices_->onDefaultDeviceChanged(DeviceFlow::capture, std::nullopt);
 
 		EXPECT_FALSE(deviceId);
 	}
@@ -613,7 +645,7 @@ namespace {
 		devices_->onDeviceSelected(Devices::defaultPlaybackDeviceKey);
 		std::wstring expectedId = playbackEndpointDevices.back().id;
 
-		devices_->onDefaultDeviceChanged(eRender, expectedId);
+		devices_->onDefaultDeviceChanged(DeviceFlow::render, expectedId);
 
 		EXPECT_EQ(deviceId, expectedId);
 	}
@@ -625,7 +657,7 @@ namespace {
 		devices_->onDeviceSelected(Devices::defaultRecordingDeviceKey);
 		std::wstring expectedId = recordingEndpointDevices.back().id;
 
-		devices_->onDefaultDeviceChanged(eCapture, expectedId);
+		devices_->onDefaultDeviceChanged(DeviceFlow::capture, expectedId);
 
 		EXPECT_EQ(deviceId, expectedId);
 	}

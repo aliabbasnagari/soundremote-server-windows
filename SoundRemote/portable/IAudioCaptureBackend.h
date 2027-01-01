@@ -7,15 +7,21 @@
 
 /// <summary>
 /// Audio capture backend. One implementation per platform: WASAPI on Windows,
-/// PipeWire (PulseAudio-compat API) on Linux, CoreAudio on macOS.
+/// PulseAudio API (also served by PipeWire) on Linux, CoreAudio on macOS.
 /// Device enumeration and hot-plug events live in <c>IDeviceEnumerator</c>.
 /// </summary>
 struct IAudioCaptureBackend {
 	virtual ~IAudioCaptureBackend() = default;
 
 	/// <summary>
-	/// Starts capturing <c>deviceId</c>. <c>onPcm</c> is invoked with PCM buffers on the
-	/// backend's capture thread until <c>stopCapture</c> is called.
+	/// Starts capturing <c>deviceId</c>. <c>onPcm</c> is invoked with PCM buffers until
+	/// <c>stopCapture</c> is called.
+	/// <para>
+	/// <c>onPcm</c> must be invoked on the application's <c>io_context</c> thread: its receiver
+	/// shares encoders and client lists with the network code without locking. Backends whose
+	/// audio API calls back on its own thread must copy the data and post it. <c>onPcm</c> must
+	/// not be invoked after <c>stopCapture</c> returns, including from already posted handlers.
+	/// </para>
 	/// </summary>
 	/// <returns>True if the capture started.</returns>
 	/// <remarks>

@@ -3,8 +3,12 @@
 #include <mmdeviceapi.h>
 
 #include <atomic>
+#include <forward_list>
+#include <list>
 #include <memory>
+#include <optional>
 #include <string>
+#include <thread>
 
 #include <boost/asio/io_context.hpp>
 

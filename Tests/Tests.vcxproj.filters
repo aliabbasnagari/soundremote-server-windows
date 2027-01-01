@@ -2,7 +2,11 @@
 <Project ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <ClCompile Include="EncoderOpusTest.cpp" />
+    <ClCompile Include="CapturePipeTest.cpp" />
     <ClCompile Include="KeystrokeTest.cpp" />
+    <ClCompile Include="PeriodicTimerTest.cpp" />
+    <ClCompile Include="ServerTest.cpp" />
+    <ClCompile Include="WaveFormatUtilTest.cpp" />
     <ClCompile Include="pch.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\..\lib\native\src\gmock\gmock-all.cc">
       <Filter>gtest Package Files</Filter>

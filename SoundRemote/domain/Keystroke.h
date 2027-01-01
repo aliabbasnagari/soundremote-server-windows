@@ -38,6 +38,10 @@ private:
 	};
 
 	std::wstring getVkCodeDescription(int vkCode) const;
+	/// <summary>
+	/// Name of a key that depends on the keyboard layout. Implemented per platform.
+	/// </summary>
+	static std::wstring layoutKeyName(int vkCode);
 
     const int key_;
 	std::unordered_set<ModKeyVk> mods_;

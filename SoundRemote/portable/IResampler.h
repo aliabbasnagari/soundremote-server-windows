@@ -6,8 +6,7 @@
 #include "portable/AudioFormat.h"
 
 /// <summary>
-/// Audio resampler. One implementation per platform (Media Foundation on Windows until
-/// Phase 3 replaces it with soxr, soxr elsewhere).
+/// Audio resampler. <c>SoxrResampler</c> is used on every platform.
 /// </summary>
 struct IResampler {
 	virtual ~IResampler() = default;

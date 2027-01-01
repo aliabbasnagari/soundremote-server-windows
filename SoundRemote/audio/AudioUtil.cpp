@@ -5,7 +5,13 @@
 
 #include <sstream>
 
-std::list<EndpointDevice>Audio::getEndpointDevices(const EDataFlow dataFlow) {
+namespace {
+    EDataFlow toDataFlow(const DeviceFlow flow) {
+        return DeviceFlow::capture == flow ? eCapture : eRender;
+    }
+}
+
+std::list<EndpointDevice>Audio::getEndpointDevices(const DeviceFlow flow) {
     HRESULT hr;
 
     hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED | COINIT_DISABLE_OLE1DDE);
@@ -17,7 +23,7 @@ std::list<EndpointDevice>Audio::getEndpointDevices(const EDataFlow dataFlow) {
     exitOnError(hr, Location::UTIL_GETDEVICES_CREATE_ENUMERATOR);
 
     CComPtr<IMMDeviceCollection> devices;
-    hr = enumerator->EnumAudioEndpoints(dataFlow, DEVICE_STATE_ACTIVE, &devices);
+    hr = enumerator->EnumAudioEndpoints(toDataFlow(flow), DEVICE_STATE_ACTIVE, &devices);
     exitOnError(hr, Location::UTIL_GETDEVICES_ENUMERATOR_ENUMENDPOINTS);
 
     UINT deviceCount;
@@ -50,7 +56,7 @@ std::list<EndpointDevice>Audio::getEndpointDevices(const EDataFlow dataFlow) {
     return result;
 }
 
-std::optional<std::wstring> Audio::getDefaultDeviceId(EDataFlow flow) {
+std::optional<std::wstring> Audio::getDefaultDeviceId(DeviceFlow flow) {
     HRESULT hr;
 
     hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED | COINIT_DISABLE_OLE1DDE);
@@ -62,7 +68,7 @@ std::optional<std::wstring> Audio::getDefaultDeviceId(EDataFlow flow) {
     exitOnError(hr, Location::UTIL_GETDEFAULTDEVICE_CREATE_ENUMERATOR);
 
     CComPtr<IMMDevice> device;
-    hr = enumerator->GetDefaultAudioEndpoint(flow, eConsole, &device);
+    hr = enumerator->GetDefaultAudioEndpoint(toDataFlow(flow), eConsole, &device);
     if (E_NOTFOUND == hr) {
         return {};
     }

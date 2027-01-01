@@ -40,7 +40,7 @@ PulseAudio directly, or ALSA (lowest common denominator, no monitor-source ergon
 → **Your call: PipeWire, PulseAudio, or ALSA?** (Recommendation: PipeWire via its
 PulseAudio-compat API — covers most distros with one code path.)
 
-**D4 — Resampler library.** **soxr** (BSD, high quality) vs **libsamplerate** (LGPL) vs
+**D4 — Resampler library.** **soxr** (LGPL-2.1+, high quality) vs **libsamplerate** (BSD-2) vs
 **speexdsp**.
 → **Your call: soxr, libsamplerate, or speexdsp?** (Recommendation: soxr.)
 
@@ -234,12 +234,34 @@ Goal: define the interfaces every platform implements, and de-Windowsify shared 
 > toggles - user-verified, CI green). Per D4 the shared `SoxrResampler` (`audio/`) is now the
 > only resampler: soxr (HQ quality, dither disabled - the signal is re-quantized by the lossy
 > encoder) does rate/format conversion; nearest-channel upmix and averaged downmix run around
-> it because soxr resamples a fixed channel count. soxr consumes all input but emits it in
-> bursts with a bounded startup hold, which `CapturePipe`'s buffer smooths over; 9 unit tests
-> cover rate ratios, channel and format conversion, empty/partial input, and reconfiguration.
+> it because soxr resamples a fixed channel count (both replaced in the fourth increment).
 > The MF `AudioResampler` and its header test are deleted; Windows and every other platform
 > now resample identically. `AudioUtil.cpp` splits and the `Devices`/UI rewiring onto
 > `IDeviceEnumerator` come with Phase 5.
+>
+> Fourth increment: fixes to the two increments above, and the Linux backend.
+> - Surround downmix: the averaged downmix dropped the right front channel of 5.1/7.1 devices.
+>   `SoxrResampler` now mixes by speaker position (ITU-R BS.775: center and surrounds at -3 dB,
+>   LFE dropped, clipped rather than wrapped). The layout travels in `Audio::Format::channelMask`.
+> - Latency: soxr's default engine holds back ~21 ms at 44.1 kHz and emits in bursts. The
+>   variable-rate engine (`SOXR_VR`, used with a fixed ratio) holds ~5 ms at the same quality.
+> - Capture timer: an already expired timer could call into a destroyed `AudioCapture` when the
+>   device was switched. The new `common/PeriodicTimer.h` guarantees no call after `stop`. It
+>   also counts from the capture start, so opening a slow device no longer causes a burst of
+>   silence. `IAudioCaptureBackend` now requires every backend to stay silent after `stopCapture`.
+> - `CapturePipe`, `Server`, `Devices`, `Keystroke` and `Settings` build on every platform, and
+>   the test suite runs on every CI leg (before, only Windows ran it). `Keystroke` injection is
+>   split into `platform/win/KeystrokeWin.cpp` and the no-op `platform/KeystrokeStub.cpp`.
+> - `platform/linux/`: capture, device list and hot-plug over the PulseAudio client API, which
+>   PipeWire implements too (D3). Playback devices are identified by their monitor source. The
+>   sound server converts to 48 kHz/16-bit/stereo itself, so soxr isn't used on Linux.
+> - `LinuxMain.cpp` is a command-line app without a window: it streams to the Android client and
+>   prints keystrokes instead of injecting them (Phase 4). The window comes with Phase 5.
+>
+> Tested by script on PulseAudio 17 and PipeWire 1.6 with virtual devices and a simulated client.
+> **Still to test by hand:** Windows regression pass (switch devices while streaming, a 5.1/7.1
+> device, a 44.1 kHz device), and Linux with real hardware and the Android app.
+> **Not started:** macOS capture (steps 9-12), the latency measurements of step 14.
 
 Goal: working audio capture + resampling + Opus encode on all three platforms.
 Order within phase: Windows first (preserve behavior), then Linux, then macOS.
@@ -255,9 +277,9 @@ Order within phase: Windows first (preserve behavior), then Linux, then macOS.
 4. Implement device enumeration (sinks + monitor sources for loopback).
 5. Implement capture callback (PulseAudio/PipeWire stream callbacks; ALSA if chosen).
 6. Implement hot-plug via registry/context subscribe callbacks.
-7. Compute peak metering from PCM buffers (no native API — do it in shared code so all
-   platforms share it).
-8. Wire in soxr resampler + existing `EncoderOpus.cpp` (unchanged).
+7. Compute peak metering from PCM buffers (no native API). Done in `PulseAudioCapture`; move it
+   to shared code when macOS needs it.
+8. Wire in the existing `EncoderOpus.cpp` (unchanged). No resampler: the sound server converts.
 
 ### Steps — macOS (2–3 days, per D2/D6)
 9. Implement CoreAudio device enumeration (input devices + chosen loopback strategy from D6:

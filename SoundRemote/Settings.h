@@ -3,6 +3,10 @@
 #include <memory>
 #include <string>
 
+// Only the UTF-8 version is used, without this SimpleIni needs a conversion library outside Windows
+#ifndef SI_NO_CONVERSION
+#define SI_NO_CONVERSION
+#endif
 #include <SimpleIni.h>
 
 class Settings {
@@ -27,7 +31,7 @@ public:
 
 private:
 	std::string fileName_;
-	std::unique_ptr<CSimpleIniCaseW> ini_;
+	std::unique_ptr<CSimpleIniCaseA> ini_;
 
 	void setDefaultValues();
 	void checkMissingSettings();

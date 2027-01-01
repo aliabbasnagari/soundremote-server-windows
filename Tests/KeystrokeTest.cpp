@@ -28,4 +28,11 @@ namespace {
 			EXPECT_THAT(actual, HasSubstr(modStr));
 		}
 	}
+
+	// These names don't depend on the platform or the keyboard layout
+	TEST(KeystrokeTest, ToStringMediaKey) {
+		const Keystroke keystroke(0xB3, CTRL);
+
+		EXPECT_EQ(keystroke.toString(), L"Ctrl + Play/Pause Media");
+	}
 }

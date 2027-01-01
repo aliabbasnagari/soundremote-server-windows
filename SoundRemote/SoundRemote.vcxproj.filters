@@ -114,6 +114,9 @@
     <ClInclude Include="common\Util.h">
       <Filter>Header Files\Common</Filter>
     </ClInclude>
+    <ClInclude Include="common\PeriodicTimer.h">
+      <Filter>Header Files\Common</Filter>
+    </ClInclude>
     <ClInclude Include="common\AppMessages.h">
       <Filter>Header Files\Common</Filter>
     </ClInclude>
@@ -162,6 +165,9 @@
       <Filter>Source Files\Platform</Filter>
     </ClCompile>
     <ClCompile Include="platform\win\DeviceEventListener.cpp">
+      <Filter>Source Files\Platform</Filter>
+    </ClCompile>
+    <ClCompile Include="platform\win\KeystrokeWin.cpp">
       <Filter>Source Files\Platform</Filter>
     </ClCompile>
     <ClCompile Include="common\Util.cpp">

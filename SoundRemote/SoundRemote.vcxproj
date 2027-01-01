@@ -188,6 +188,7 @@
     <ClInclude Include="audio\EncoderOpus.h" />
     <ClInclude Include="audio\SoxrResampler.h" />
     <ClInclude Include="common\AppMessages.h" />
+    <ClInclude Include="common\PeriodicTimer.h" />
     <ClInclude Include="common\Util.h" />
     <ClInclude Include="domain\Clients.h" />
     <ClInclude Include="domain\Devices.h" />
@@ -222,6 +223,7 @@
     <ClCompile Include="network\UpdateChecker.cpp" />
     <ClCompile Include="platform\win\AudioCapture.cpp" />
     <ClCompile Include="platform\win\DeviceEventListener.cpp" />
+    <ClCompile Include="platform\win\KeystrokeWin.cpp" />
     <ClCompile Include="Settings.cpp" />
     <ClCompile Include="SoundRemoteApp.cpp" />
     <ClCompile Include="ui\Controls.cpp" />

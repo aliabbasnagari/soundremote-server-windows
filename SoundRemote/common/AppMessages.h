@@ -7,7 +7,7 @@ namespace AppMessage {
 	constexpr UINT DEVICE_ADDED = WM_APP + 1;
 	// LPARAM is a pointer to a std::wstring containing device id, receiver must free it.
 	constexpr UINT DEVICE_REMOVED = WM_APP + 2;
-	// WPARAM is an EDataFlow value.
+	// WPARAM is a DeviceFlow value.
 	// LPARAM is either:
 	//   - 0 if no default device is available.
 	//   - pointer to a std::wstring containing device id, receiver must free it.

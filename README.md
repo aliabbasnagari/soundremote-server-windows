@@ -21,12 +21,30 @@ Additional prerequisites:
   - CMake 3.20+
   - vcpkg, with the `VCPKG_ROOT` environment variable set to your vcpkg clone
   - Ninja (Linux/macOS)
+  - Linux: `pkg-config` and the PulseAudio client library, e.g.
+    `sudo apt install pkg-config libpulse-dev`
 
 ```sh
 cmake --preset linux-gcc       # or: windows-x64, linux-clang, macos
 cmake --build --preset linux-gcc
-ctest --preset windows-x64     # Windows: runs the test suite
+ctest --preset linux-gcc       # runs the test suite
 ```
 
-On Linux/macOS the CMake build currently produces a stub `SoundRemote` binary;
-the real backends land in Phases 2-5.
+On macOS the build currently produces the tests and a stub `SoundRemote` binary.
+
+## Linux (preview)
+
+The Linux version has no window yet, it runs in a terminal and works with PipeWire
+(through `pipewire-pulse`) and PulseAudio:
+
+```sh
+./SoundRemote                  # stream the default playback device, Ctrl+C to stop
+./SoundRemote --list-devices   # show the devices that can be captured
+./SoundRemote --device ID      # capture another device and remember the choice
+```
+
+It prints the addresses to enter in the Android app. If the app can't connect, check that the
+firewall allows incoming UDP packets on the port shown at the start (15711 by default).
+Settings are stored in `~/.config/soundremote/settings.ini`.
+
+Keyboard shortcuts received from the client are printed but not executed yet.

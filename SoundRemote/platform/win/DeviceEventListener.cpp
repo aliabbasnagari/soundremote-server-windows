@@ -3,6 +3,7 @@
 #include <string>
 
 #include "common/AppMessages.h"
+#include "portable/IDeviceEnumerator.h"
 
 DeviceEventListener::DeviceEventListener(HWND mainWindow) : cRef_(1), mainWindow_(mainWindow) {
 }
@@ -39,7 +40,9 @@ HRESULT STDMETHODCALLTYPE DeviceEventListener::OnDefaultDeviceChanged(
     LPARAM deviceId = (NULL == pwstrDefaultDeviceId)
         ? 0
         : reinterpret_cast<LPARAM>(new std::wstring(pwstrDefaultDeviceId));
-    SendMessage(mainWindow_, AppMessage::DEFAULT_DEVICE_CHANGED, (WPARAM)flow, deviceId);
+    const auto deviceFlow = eCapture == flow ? DeviceFlow::capture : DeviceFlow::render;
+    SendMessage(mainWindow_, AppMessage::DEFAULT_DEVICE_CHANGED, static_cast<WPARAM>(deviceFlow),
+        deviceId);
     return S_OK;
 }
 

@@ -1,5 +1,8 @@
 #include "Server.h"
 
+#include <array>
+#include <cstdlib>
+
 #include <boost/asio/co_spawn.hpp>
 #include <boost/asio/detached.hpp>
 
@@ -27,10 +30,13 @@ Server::Server(int clientPort, int serverPort, boost::asio::io_context& ioContex
 }
 
 Server::~Server() {
-    socketReceive_.shutdown(udp::socket::shutdown_receive);
-    socketReceive_.close();
-    socketSend_.shutdown(udp::socket::shutdown_send);
-    socketSend_.close();
+    // Linux and macOS report an error when shutting down an unconnected UDP socket, and throwing
+    // from a destructor would terminate the app.
+    boost::system::error_code ignored;
+    socketReceive_.shutdown(udp::socket::shutdown_receive, ignored);
+    socketReceive_.close(ignored);
+    socketSend_.shutdown(udp::socket::shutdown_send, ignored);
+    socketSend_.close(ignored);
 }
 
 void Server::onClientsUpdate(std::forward_list<ClientInfo> clients) {

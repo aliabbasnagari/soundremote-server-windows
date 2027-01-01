@@ -9,6 +9,11 @@ processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 #include <Windowsx.h>
 #include <shellapi.h>
 
+#include <cstdlib>
+#include <functional>
+#include <sstream>
+#include <stdexcept>
+
 #include <boost/asio/post.hpp>
 
 #include "audio/CapturePipe.h"
@@ -719,9 +724,9 @@ LRESULT SoundRemoteApp::wndProc(UINT message, WPARAM wParam, LPARAM lParam) {
         }
         if (devices_) {
             if (idPointer) {
-                devices_->onDefaultDeviceChanged((EDataFlow)wParam, std::move(*idPointer));
+                devices_->onDefaultDeviceChanged(static_cast<DeviceFlow>(wParam), std::move(*idPointer));
             } else {
-                devices_->onDefaultDeviceChanged((EDataFlow)wParam, std::nullopt);
+                devices_->onDefaultDeviceChanged(static_cast<DeviceFlow>(wParam), std::nullopt);
             }
         }
         return 0;

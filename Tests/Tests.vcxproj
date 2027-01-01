@@ -82,7 +82,7 @@
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <SubSystem>Console</SubSystem>
-      <AdditionalDependencies>opus.lib;iphlpapi.lib;AudioUtil.obj;Clients.obj;EncoderOpus.obj;SoxrResampler.obj;Keystroke.obj;NetUtil.obj;Util.obj;Settings.obj;Devices.obj;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>opus.lib;iphlpapi.lib;AudioUtil.obj;Clients.obj;EncoderOpus.obj;SoxrResampler.obj;CapturePipe.obj;Server.obj;Keystroke.obj;KeystrokeWin.obj;NetUtil.obj;Util.obj;Settings.obj;Devices.obj;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>$(SolutionDir)$(Platform)\$(Configuration)\SoundRemote;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <IgnoreSpecificDefaultLibraries>msvcrt.lib</IgnoreSpecificDefaultLibraries>
     </Link>
@@ -102,7 +102,7 @@
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <SubSystem>Console</SubSystem>
-      <AdditionalDependencies>opus.lib;iphlpapi.lib;AudioUtil.obj;Clients.obj;EncoderOpus.obj;SoxrResampler.obj;Keystroke.obj;NetUtil.obj;Util.obj;Settings.obj;Devices.obj;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>opus.lib;iphlpapi.lib;AudioUtil.obj;Clients.obj;EncoderOpus.obj;SoxrResampler.obj;CapturePipe.obj;Server.obj;Keystroke.obj;KeystrokeWin.obj;NetUtil.obj;Util.obj;Settings.obj;Devices.obj;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>$(SolutionDir)$(Platform)\$(Configuration)\SoundRemote;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <IgnoreSpecificDefaultLibraries>msvcrt.lib</IgnoreSpecificDefaultLibraries>
     </Link>
@@ -123,7 +123,7 @@
       <SubSystem>Console</SubSystem>
       <OptimizeReferences>true</OptimizeReferences>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
-      <AdditionalDependencies>opus.lib;iphlpapi.lib;AudioUtil.obj;Clients.obj;EncoderOpus.obj;SoxrResampler.obj;Keystroke.obj;NetUtil.obj;Util.obj;Settings.obj;Devices.obj;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>opus.lib;iphlpapi.lib;AudioUtil.obj;Clients.obj;EncoderOpus.obj;SoxrResampler.obj;CapturePipe.obj;Server.obj;Keystroke.obj;KeystrokeWin.obj;NetUtil.obj;Util.obj;Settings.obj;Devices.obj;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>$(SolutionDir)$(Platform)\$(Configuration)\SoundRemote;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
   </ItemDefinitionGroup>
@@ -143,7 +143,7 @@
       <SubSystem>Console</SubSystem>
       <OptimizeReferences>true</OptimizeReferences>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
-      <AdditionalDependencies>opus.lib;iphlpapi.lib;AudioUtil.obj;Clients.obj;EncoderOpus.obj;SoxrResampler.obj;Keystroke.obj;NetUtil.obj;Util.obj;Settings.obj;Devices.obj;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>opus.lib;iphlpapi.lib;AudioUtil.obj;Clients.obj;EncoderOpus.obj;SoxrResampler.obj;CapturePipe.obj;Server.obj;Keystroke.obj;KeystrokeWin.obj;NetUtil.obj;Util.obj;Settings.obj;Devices.obj;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>$(SolutionDir)$(Platform)\$(Configuration)\SoundRemote;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
   </ItemDefinitionGroup>
@@ -153,6 +153,7 @@
   <ItemGroup>
     <ClCompile Include="..\packages\gmock.1.11.0\lib\native\src\gtest\src\gtest_main.cc" />
     <ClCompile Include="ClientsTest.cpp" />
+    <ClCompile Include="CapturePipeTest.cpp" />
     <ClCompile Include="DevicesTest.cpp" />
     <ClCompile Include="EncoderOpusTest.cpp" />
     <ClCompile Include="header_tests\AudioCaptureHTest.cpp" />
@@ -180,9 +181,12 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="PeriodicTimerTest.cpp" />
+    <ClCompile Include="ServerTest.cpp" />
     <ClCompile Include="SettingsTest.cpp" />
     <ClCompile Include="SoxrResamplerTest.cpp" />
     <ClCompile Include="UtilTest.cpp" />
+    <ClCompile Include="WaveFormatUtilTest.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SoundRemote\SoundRemote.vcxproj">

@@ -11,9 +11,9 @@
 #include <vector>
 
 #include <boost/asio/io_context.hpp>
-#include <boost/asio/steady_timer.hpp>
 
 #include "audio/AudioUtil.h"
+#include "common/PeriodicTimer.h"
 #include "portable/IAudioCaptureBackend.h"
 
 struct IAudioClient;
@@ -52,14 +52,8 @@ private:
 	/// silence when the device provides no data for longer than the buffer duration.
 	/// </summary>
 	void drainPackets();
-	/// <summary>
-	/// Arms the capture timer for the next period.
-	/// </summary>
-	void scheduleTimer();
-	void onTimer(const boost::system::error_code& ec);
 
-	boost::asio::io_context& ioContext_;
-	boost::asio::steady_timer timer_;
+	PeriodicTimer timer_;
 	std::function<void(std::span<const char>)> onPcm_;
 	bool capturing_ = false;
 	bool resampleRequired_ = false;

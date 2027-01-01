@@ -1,6 +1,6 @@
 #include "pch.h"
 #include "audio/EncoderOpus.h"
-#include "audio/AudioUtil.h"
+#include "portable/AudioCodec.h"
 
 namespace {
 	using namespace Audio;

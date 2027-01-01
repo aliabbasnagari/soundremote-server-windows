@@ -1,8 +1,35 @@
 #include "Keystroke.h"
 
-#include <Windows.h>
-
 #include <vector>
+
+// The parts that depend on the platform, emulate() and layoutKeyName(), are in platform/.
+
+namespace {
+	// Virtual-key codes used by the network protocol, same values as the Win32 VK_* constants.
+	namespace Vk {
+		constexpr int pause = 0x13;
+		constexpr int snapshot = 0x2C;
+		constexpr int sleep = 0x5F;
+		constexpr int browserBack = 0xA6;
+		constexpr int browserForward = 0xA7;
+		constexpr int browserRefresh = 0xA8;
+		constexpr int browserStop = 0xA9;
+		constexpr int browserSearch = 0xAA;
+		constexpr int browserFavorites = 0xAB;
+		constexpr int browserHome = 0xAC;
+		constexpr int volumeMute = 0xAD;
+		constexpr int volumeDown = 0xAE;
+		constexpr int volumeUp = 0xAF;
+		constexpr int mediaNextTrack = 0xB0;
+		constexpr int mediaPrevTrack = 0xB1;
+		constexpr int mediaStop = 0xB2;
+		constexpr int mediaPlayPause = 0xB3;
+		constexpr int launchMail = 0xB4;
+		constexpr int launchMediaSelect = 0xB5;
+		constexpr int launchApp1 = 0xB6;
+		constexpr int launchApp2 = 0xB7;
+	}
+}
 
 Keystroke::Keystroke(int key, int mods): key_(key) {
 	if (mods == 0)
@@ -15,40 +42,6 @@ Keystroke::Keystroke(int key, int mods): key_(key) {
 		mods_.insert(ModKeyVk::Shift);
 	if (mods & static_cast<int>(ModKey::Alt))
 		mods_.insert(ModKeyVk::Alt);
-}
-
-void Keystroke::emulate() const {
-	const auto keyCount = mods_.size() + 1;
-	const auto inputLen = keyCount * 2;
-	std::vector<INPUT> inputs{ inputLen };
-
-	// All inputs
-	for (auto i = 0; i < inputLen; ++i) {
-		inputs[i].type = INPUT_KEYBOARD;
-	}
-	// Second half of the inputs is KEYUP
-	for (auto i = keyCount; i < inputLen; ++i) {
-		inputs[i].ki.dwFlags = KEYEVENTF_KEYUP;
-	}
-
-	// Set all but the middle pair of inputs to mods
-	int index = 0;
-	for (ModKeyVk modKey : mods_) {
-		inputs[index].ki.wVk = static_cast<int>(modKey);
-		inputs[inputLen - 1 - index].ki.wVk = static_cast<int>(modKey);
-		++index;
-	}
-	
-	// Set the pair of inputs in the middle to the main key
-	inputs[inputLen / 2 - 1].ki.wVk = key_;
-	inputs[inputLen / 2 - 1].ki.dwFlags = KEYEVENTF_EXTENDEDKEY;
-	inputs[inputLen / 2].ki.wVk = key_;
-	inputs[inputLen / 2].ki.dwFlags = KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY;
-
-	const int eventsInserted = SendInput(static_cast<UINT>(inputLen), inputs.data(), sizeof(INPUT));
-	if (eventsInserted != inputLen) {
-		//TODO: handle SendInput error
-	}
 }
 
 std::wstring Keystroke::toString() const {
@@ -78,75 +71,56 @@ std::wstring Keystroke::toString() const {
 
 std::wstring Keystroke::getVkCodeDescription(int vkCode) const {
 	switch (vkCode) {
-	case VK_BROWSER_BACK:
+	case Vk::browserBack:
 		return L"Browser Back";
-	case VK_BROWSER_FORWARD:
+	case Vk::browserForward:
 		return L"Browser Forward";
-	case VK_BROWSER_REFRESH:
+	case Vk::browserRefresh:
 		return L"Browser Refresh";
-	case VK_BROWSER_STOP:
+	case Vk::browserStop:
 		return L"Browser Stop";
-	case VK_BROWSER_SEARCH:
+	case Vk::browserSearch:
 		return L"Browser Search";
-	case VK_BROWSER_FAVORITES:
+	case Vk::browserFavorites:
 		return L"Browser Favorites";
-	case VK_BROWSER_HOME:
+	case Vk::browserHome:
 		return L"Browser Home";
 
-	case VK_VOLUME_MUTE:
+	case Vk::volumeMute:
 		return L"Mute";
-	case VK_VOLUME_DOWN:
+	case Vk::volumeDown:
 		return L"Volume Down";
-	case VK_VOLUME_UP:
+	case Vk::volumeUp:
 		return L"Volume Up";
-	case VK_MEDIA_NEXT_TRACK:
+	case Vk::mediaNextTrack:
 		return L"Next Track";
-	case VK_MEDIA_PREV_TRACK:
+	case Vk::mediaPrevTrack:
 		return L"Previous Track";
-	case VK_MEDIA_STOP:
+	case Vk::mediaStop:
 		return L"Stop Media";
-	case VK_MEDIA_PLAY_PAUSE:
+	case Vk::mediaPlayPause:
 		return L"Play/Pause Media";
 
-	case VK_LAUNCH_MAIL:
+	case Vk::launchMail:
 		return L"Start Mail";
-	case VK_LAUNCH_MEDIA_SELECT:
+	case Vk::launchMediaSelect:
 		return L"Select Media";
-	case VK_LAUNCH_APP1:
+	case Vk::launchApp1:
 		return L"Start Application 1";
-	case VK_LAUNCH_APP2:
+	case Vk::launchApp2:
 		return L"Start Application 2";
 
-	case VK_SLEEP:
+	case Vk::sleep:
 		return L"Computer Sleep";
 
-	case VK_SNAPSHOT:
+	case Vk::snapshot:
 		return L"Print Screen";
-	case VK_PAUSE:
+	case Vk::pause:
 		return L"Pause";
 
 	default:
 		break;
 	}
 
-	UINT scanCode = MapVirtualKeyW(vkCode, MAPVK_VK_TO_VSC);
-	// Handle extended keys
-	// https://learn.microsoft.com/en-us/windows/win32/inputdev/about-keyboard-input#extended-key-flag
-	switch (vkCode) {
-	case VK_RCONTROL: case VK_RMENU:
-	case VK_INSERT: case VK_DELETE: case VK_HOME: case VK_END: case VK_PRIOR: case VK_NEXT:
-	case VK_LEFT: case VK_UP: case VK_RIGHT: case VK_DOWN:
-	case VK_NUMLOCK: case VK_CANCEL: case VK_DIVIDE:
-	case VK_LWIN: case VK_RWIN: case VK_APPS:
-		scanCode |= KF_EXTENDED;
-		break;
-	}
-
-	const auto descSize = 512;
-	WCHAR desc[descSize];
-	int result = GetKeyNameTextW(scanCode << 16, desc, descSize);
-	if (result == 0) {
-		return L"Unknown key";
-	}
-	return { desc, static_cast<size_t>(result) };
+	return layoutKeyName(vkCode);
 }

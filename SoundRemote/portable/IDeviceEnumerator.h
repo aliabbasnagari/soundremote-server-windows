@@ -30,7 +30,7 @@ struct IDeviceEvents {
 
 /// <summary>
 /// Audio device enumeration and hot-plug events. One implementation per platform:
-/// MMDevice API on Windows, PipeWire registry on Linux, CoreAudio on macOS.
+/// MMDevice API on Windows, PulseAudio API on Linux, CoreAudio on macOS.
 /// </summary>
 struct IDeviceEnumerator {
 	virtual ~IDeviceEnumerator() = default;
@@ -46,7 +46,8 @@ struct IDeviceEnumerator {
 	virtual std::optional<std::wstring> getDefaultDeviceId(const DeviceFlow flow) = 0;
 
 	/// <summary>
-	/// Registers a listener for device hot-plug events.
+	/// Registers a listener for device hot-plug events. The listener is called on the
+	/// application's <c>io_context</c> thread.
 	/// </summary>
 	virtual void registerDeviceEvents(IDeviceEvents* listener) = 0;
 

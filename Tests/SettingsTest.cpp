@@ -8,7 +8,7 @@
 
 namespace {
 
-const std::string rootPath{ testing::TempDir() + "soundremotetests\\" };
+const std::string rootPath{ testing::TempDir() + "soundremotetests/" };
 
 class SettingsTest : public testing::Test {
 protected:
@@ -115,7 +115,7 @@ TEST_F(SettingsTest, CaptureDevice_default_value) {
 
 TEST_F(SettingsTest, CaptureDevice_write_read) {
 	const std::string iniFile = rootPath + "settings.ini";
-	auto expected = std::wstring{ L"expected dev1ce" };
+	auto expected = std::wstring{ L"expected dev1ce \u20AC" };
 
 	Settings(iniFile).setCaptureDevice(expected);
 	auto settings = Settings(iniFile);
