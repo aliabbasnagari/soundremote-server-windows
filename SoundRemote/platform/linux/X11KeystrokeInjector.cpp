@@ -44,8 +44,9 @@ namespace {
 			failed_ = false;
 			display_ = nullptr;
 			previousHandler_ = XSetErrorHandler([](Display* display, XErrorEvent* event) {
-				if (display != display_ && previousHandler_) {
-					return previousHandler_(display, event);
+				const XErrorHandler previousHandler = previousHandler_;
+				if (display != display_ && previousHandler) {
+					return previousHandler(display, event);
 				}
 				failed_ = true;
 				return 0;

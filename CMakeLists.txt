@@ -206,6 +206,9 @@ else()
 		install(TARGETS SoundRemote)
 
 		# The version with a window. Optional, so that a server doesn't need wxWidgets to build.
+		# FindwxWidgets looks for wx-config only in CMAKE_FIND_ROOT_PATH, which the vcpkg toolchain
+		# sets to its own directory. Find the one of the distribution first.
+		find_program(wxWidgets_CONFIG_EXECUTABLE NAMES wx-config NO_CMAKE_FIND_ROOT_PATH)
 		find_package(wxWidgets 3.2 COMPONENTS core base)
 		if(wxWidgets_FOUND)
 			# Icons are built into the program
