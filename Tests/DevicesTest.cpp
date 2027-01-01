@@ -418,7 +418,7 @@ namespace {
 
 		EXPECT_TRUE(deviceList);
 		EXPECT_FALSE(deviceId);
-		std::optional<int> newTargetKey = newTargetKey = findDeviceKey(targetDevice.name, deviceList.value());
+		std::optional<int> newTargetKey = findDeviceKey(targetDevice.name, deviceList.value());
 		EXPECT_TRUE(newTargetKey);
 		EXPECT_EQ(deviceKey, newTargetKey);
 	}

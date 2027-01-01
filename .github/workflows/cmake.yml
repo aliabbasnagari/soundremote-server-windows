@@ -67,7 +67,10 @@ jobs:
           ${{ runner.os == 'Linux' && '-DCMAKE_REQUIRE_FIND_PACKAGE_wxWidgets=ON' || '' }}
 
       - name: Build
-        run: cmake --build --preset ${{ matrix.preset }}
+        # Ninja goes on after an error, to show the errors of all files in one run
+        run: >
+          cmake --build --preset ${{ matrix.preset }}
+          ${{ runner.os != 'Windows' && '-- -k 0' || '' }}
 
       - name: Test
         if: runner.os != 'Linux'

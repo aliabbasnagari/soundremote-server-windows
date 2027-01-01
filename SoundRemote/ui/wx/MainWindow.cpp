@@ -271,7 +271,7 @@ void MainWindow::updateMuteButton() {
 void MainWindow::showAddresses() {
 	wxString text;
 	for (const auto& address : actions_.getAddresses()) {
-		text += address + '\n';
+		text += wxString(address) + '\n';
 	}
 	text.Trim();
 	showText("Addresses of this computer", text, {}, true);
