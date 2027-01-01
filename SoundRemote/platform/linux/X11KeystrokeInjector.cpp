@@ -1,5 +1,6 @@
 #include "X11KeystrokeInjector.h"
 
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -33,14 +34,19 @@ namespace {
 	}
 
 	/// <summary>
-	/// Records X11 errors while it exists. The default handler terminates the app. Must outlive
-	/// the connection, closing it can report errors too.
+	/// Records errors of an X11 connection while it exists. The default handler terminates the app.
+	/// Must outlive the connection, closing it can report errors too. Errors of other connections,
+	/// like the one of the GUI, go to the previous handler.
 	/// </summary>
 	class ErrorTrap {
 	public:
 		ErrorTrap() {
 			failed_ = false;
-			previousHandler_ = XSetErrorHandler([](Display*, XErrorEvent*) {
+			display_ = nullptr;
+			previousHandler_ = XSetErrorHandler([](Display* display, XErrorEvent* event) {
+				if (display != display_ && previousHandler_) {
+					return previousHandler_(display, event);
+				}
 				failed_ = true;
 				return 0;
 			});
@@ -49,14 +55,18 @@ namespace {
 		ErrorTrap(const ErrorTrap&) = delete;
 		ErrorTrap& operator=(const ErrorTrap&) = delete;
 
+		void watch(Display* display) { display_ = display; }
+
 		/// Waits until the server has processed all requests and checks for errors.
 		bool failed(Display* display) const {
 			XSync(display, False);
 			return failed_;
 		}
 	private:
-		XErrorHandler previousHandler_;
-		inline static bool failed_ = false;
+		// Static because the handler can't have a context
+		inline static std::atomic<XErrorHandler> previousHandler_ = nullptr;
+		inline static std::atomic<Display*> display_ = nullptr;
+		inline static std::atomic_bool failed_ = false;
 	};
 
 	/// <summary>
@@ -95,10 +105,11 @@ bool X11KeystrokeInjector::isAvailable() const {
 }
 
 bool X11KeystrokeInjector::send(const Keystroke& keystroke) {
-	const ErrorTrap errorTrap;
+	ErrorTrap errorTrap;
 	const auto connection = openDisplay(displayName_);
 	if (!connection) { return false; }
 	auto* display = connection.get();
+	errorTrap.watch(display);
 
 	XkbStateRec state{};
 	XkbGetState(display, XkbUseCoreKbd, &state);

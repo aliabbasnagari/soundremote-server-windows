@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SoundRemote
+Comment=Stream audio of this computer to your phone
+Exec=SoundRemote-gui
+Icon=soundremote
+Terminal=false
+Categories=AudioVideo;Audio;

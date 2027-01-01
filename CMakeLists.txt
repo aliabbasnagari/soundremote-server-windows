@@ -171,9 +171,10 @@ else()
 			message(STATUS "libei not found: only media and volume keys will work on Wayland")
 		endif()
 
-		add_executable(SoundRemote
+		# Everything except for the user interface
+		add_library(soundremote_linux STATIC
 			SoundRemote/platform/linux/DesktopMediaKeys.cpp
-			SoundRemote/platform/linux/LinuxMain.cpp
+			SoundRemote/platform/linux/LinuxServer.cpp
 			SoundRemote/platform/linux/MediaPlayers.cpp
 			SoundRemote/platform/linux/PulseAudioCapture.cpp
 			SoundRemote/platform/linux/PulseContext.cpp
@@ -182,33 +183,63 @@ else()
 			SoundRemote/platform/linux/SessionBus.cpp
 			SoundRemote/platform/linux/X11KeystrokeInjector.cpp
 		)
-		target_link_libraries(SoundRemote PRIVATE
+		target_link_libraries(soundremote_linux PUBLIC
 			soundremote_core
 			PkgConfig::PULSE
 			PkgConfig::XTEST
 			PkgConfig::DBUS
 		)
 		if(LIBEI_FOUND)
-			target_sources(SoundRemote PRIVATE
+			target_sources(soundremote_linux PRIVATE
 				SoundRemote/platform/linux/EiKeyboard.cpp
 				SoundRemote/platform/linux/PortalKeystrokeInjector.cpp
 				SoundRemote/platform/linux/RemoteDesktopPortal.cpp
 			)
-			target_link_libraries(SoundRemote PRIVATE PkgConfig::LIBEI)
-			target_compile_definitions(SoundRemote PRIVATE SOUNDREMOTE_HAS_LIBEI)
-			list(APPEND TEST_SOURCES
-				SoundRemote/platform/linux/EiKeyboard.cpp
-				Tests/EiKeyboardTest.cpp
+			target_link_libraries(soundremote_linux PUBLIC PkgConfig::LIBEI)
+			target_compile_definitions(soundremote_linux PRIVATE SOUNDREMOTE_HAS_LIBEI)
+			list(APPEND TEST_SOURCES Tests/EiKeyboardTest.cpp)
+		endif()
+
+		# The terminal version, for computers without a desktop. Must not depend on GUI libraries.
+		add_executable(SoundRemote SoundRemote/platform/linux/LinuxMain.cpp)
+		target_link_libraries(SoundRemote PRIVATE soundremote_linux)
+		install(TARGETS SoundRemote)
+
+		# The version with a window. Optional, so that a server doesn't need wxWidgets to build.
+		find_package(wxWidgets 3.2 COMPONENTS core base)
+		if(wxWidgets_FOUND)
+			# Icons are built into the program
+			set(ICONS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/SoundRemote/ui/resources/icons")
+			set(ICONS_HEADER "#pragma once\n\nnamespace Icons {\n")
+			foreach(icon IN ITEMS "app:SoundRemote.png" "soundOn:sound_on.ico" "soundOff:sound_off.ico")
+				string(REPLACE ":" ";" icon "${icon}")
+				list(GET icon 0 name)
+				list(GET icon 1 file)
+				set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ICONS_DIR}/${file}")
+				file(READ "${ICONS_DIR}/${file}" bytes HEX)
+				string(REGEX REPLACE "(..)" "0x\\1," bytes "${bytes}")
+				string(APPEND ICONS_HEADER "inline constexpr unsigned char ${name}[] = {${bytes}};\n")
+			endforeach()
+			file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/icons.h"
+				CONTENT "${ICONS_HEADER}}\n" @ONLY)
+
+			add_executable(SoundRemote-gui
+				SoundRemote/platform/linux/LinuxGuiMain.cpp
+				SoundRemote/ui/wx/MainWindow.cpp
 			)
+			target_include_directories(SoundRemote-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
+			target_compile_definitions(SoundRemote-gui PRIVATE ${wxWidgets_DEFINITIONS})
+			target_compile_options(SoundRemote-gui PRIVATE ${wxWidgets_CXX_FLAGS})
+			target_link_libraries(SoundRemote-gui PRIVATE soundremote_linux ${wxWidgets_LIBRARIES})
+			install(TARGETS SoundRemote-gui)
+			install(FILES packaging/linux/SoundRemote-gui.desktop DESTINATION share/applications)
+			install(FILES "${ICONS_DIR}/SoundRemote.png"
+				DESTINATION share/icons/hicolor/256x256/apps RENAME soundremote.png)
+		else()
+			message(STATUS "wxWidgets not found: building only the terminal version")
 		endif()
 
 		list(APPEND TEST_SOURCES
-			SoundRemote/platform/linux/DesktopMediaKeys.cpp
-			SoundRemote/platform/linux/MediaPlayers.cpp
-			SoundRemote/platform/linux/PulseContext.cpp
-			SoundRemote/platform/linux/PulseVolume.cpp
-			SoundRemote/platform/linux/SessionBus.cpp
-			SoundRemote/platform/linux/X11KeystrokeInjector.cpp
 			Tests/DesktopMediaKeysTest.cpp
 			Tests/LinuxKeystrokeTest.cpp
 		)
@@ -237,10 +268,7 @@ target_link_libraries(Tests PRIVATE
 )
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-	target_link_libraries(Tests PRIVATE PkgConfig::XTEST PkgConfig::DBUS PkgConfig::PULSE)
-	if(LIBEI_FOUND)
-		target_link_libraries(Tests PRIVATE PkgConfig::LIBEI)
-	endif()
+	target_link_libraries(Tests PRIVATE soundremote_linux)
 endif()
 
 add_test(NAME Tests COMMAND Tests)

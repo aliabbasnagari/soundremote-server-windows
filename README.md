@@ -22,8 +22,9 @@ Additional prerequisites:
   - vcpkg, with the `VCPKG_ROOT` environment variable set to your vcpkg clone
   - Ninja (Linux/macOS)
   - Linux: `pkg-config` and the PulseAudio and XTest client libraries, e.g.
-    `sudo apt install pkg-config libpulse-dev libxtst-dev libdbus-1-dev libei-dev libxkbcommon-dev`.
+    `sudo apt install pkg-config libpulse-dev libxtst-dev libdbus-1-dev libei-dev libxkbcommon-dev libwxgtk3.2-dev`.
     `libei-dev` and `libxkbcommon-dev` are optional, they are for keyboard shortcuts on Wayland.
+    `libwxgtk3.2-dev` is optional too, without it only the terminal version is built.
 
 ```sh
 cmake --preset linux-gcc       # or: windows-x64, linux-clang, macos
@@ -39,8 +40,16 @@ On macOS the build currently produces the tests and a stub `SoundRemote` binary.
 
 ## Linux (preview)
 
-The Linux version has no window yet, it runs in a terminal and works with PipeWire
-(through `pipewire-pulse`) and PulseAudio:
+There are two programs. They work the same way and share the settings, so use one at a time:
+
+- `SoundRemote-gui` has a window like the one on Windows.
+- `SoundRemote` runs in a terminal. It doesn't need a desktop or GUI libraries, so it also works on
+  a headless computer.
+
+`cmake --install <build directory>` installs both and adds SoundRemote to the applications menu.
+Audio is captured from PipeWire (through `pipewire-pulse`) or PulseAudio.
+
+Terminal version:
 
 ```sh
 ./SoundRemote                  # stream the default playback device, Ctrl+C to stop

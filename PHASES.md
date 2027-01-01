@@ -358,7 +358,17 @@ Goal: keyboard shortcuts from Android clients injected on all platforms.
 
 ---
 
-## Phase 5 — UI Rewrite (est. 4–6 days)
+## Phase 5 — UI Rewrite (est. 4–6 days) — 🔄 IN PROGRESS
+
+> Status: the wxWidgets window works on Linux. Windows still uses the Win32 one, macOS has none.
+> - Linux has two programs: `SoundRemote` (terminal, no GUI libraries, for headless computers) and
+>   `SoundRemote-gui`. Both are thin layers over `LinuxServer`, which reports what happens with
+>   callbacks.
+> - `ui/wx/MainWindow` has no platform code and doesn't know about the server, so macOS can use it.
+>   The server runs on its own thread and reaches the window with `CallAfter`.
+> - Differences from Windows: the key list is called "Activity" and shows messages too, and errors
+>   the server recovers from go there instead of a dialog. No update check yet (Phase 6).
+> - No tray icon and no automated GUI tests.
 
 Goal: replace Win32 UI (`SoundRemoteApp.cpp`, `Controls.cpp`, `.rc` resources) with the
 Phase-0 chosen framework (D1; recommendation wxWidgets).
