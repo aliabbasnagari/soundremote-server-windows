@@ -161,7 +161,6 @@ void Server::processSetFormat(const Net::Address& address, const std::span<char>
 void Server::processKeystroke(const std::span<char>& packet) const {
     const std::optional<Keystroke> keystroke = Net::getKeystroke(packet);
     if (!keystroke) { return; }
-    keystroke->emulate();
     if (keystrokeCallback_) {
         keystrokeCallback_(*keystroke);
     }

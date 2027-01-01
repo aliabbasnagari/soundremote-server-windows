@@ -21,14 +21,18 @@ Additional prerequisites:
   - CMake 3.20+
   - vcpkg, with the `VCPKG_ROOT` environment variable set to your vcpkg clone
   - Ninja (Linux/macOS)
-  - Linux: `pkg-config` and the PulseAudio client library, e.g.
-    `sudo apt install pkg-config libpulse-dev`
+  - Linux: `pkg-config` and the PulseAudio and XTest client libraries, e.g.
+    `sudo apt install pkg-config libpulse-dev libxtst-dev`
 
 ```sh
 cmake --preset linux-gcc       # or: windows-x64, linux-clang, macos
 cmake --build --preset linux-gcc
 ctest --preset linux-gcc       # runs the test suite
 ```
+
+The Linux keyboard tests are skipped unless `SOUNDREMOTE_TEST_DISPLAY` names an X server to
+press keys on. Use a separate one, e.g.
+`xvfb-run -a sh -c 'SOUNDREMOTE_TEST_DISPLAY=$DISPLAY ctest --preset linux-gcc'`.
 
 On macOS the build currently produces the tests and a stub `SoundRemote` binary.
 
@@ -47,4 +51,6 @@ It prints the addresses to enter in the Android app. If the app can't connect, c
 firewall allows incoming UDP packets on the port shown at the start (15711 by default).
 Settings are stored in `~/.config/soundremote/settings.ini`.
 
-Keyboard shortcuts received from the client are printed but not executed yet.
+Keyboard shortcuts received from the client work in X11 (Xorg) sessions. They are disabled in
+Wayland sessions, which are the default in most current distributions: Wayland doesn't let apps
+press keys in other apps. The app says at the start if they are disabled.

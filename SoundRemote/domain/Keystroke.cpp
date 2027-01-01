@@ -2,7 +2,7 @@
 
 #include <vector>
 
-// The parts that depend on the platform, emulate() and layoutKeyName(), are in platform/.
+// layoutKeyName() depends on the platform and is in platform/.
 
 namespace {
 	// Virtual-key codes used by the network protocol, same values as the Win32 VK_* constants.
@@ -42,6 +42,20 @@ Keystroke::Keystroke(int key, int mods): key_(key) {
 		mods_.insert(ModKeyVk::Shift);
 	if (mods & static_cast<int>(ModKey::Alt))
 		mods_.insert(ModKeyVk::Alt);
+}
+
+int Keystroke::key() const {
+	return key_;
+}
+
+std::vector<int> Keystroke::modKeys() const {
+	std::vector<int> result;
+	for (const auto mod : { ModKeyVk::Win, ModKeyVk::Ctrl, ModKeyVk::Shift, ModKeyVk::Alt }) {
+		if (mods_.contains(mod)) {
+			result.push_back(static_cast<int>(mod));
+		}
+	}
+	return result;
 }
 
 std::wstring Keystroke::toString() const {

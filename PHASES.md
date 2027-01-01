@@ -251,12 +251,12 @@ Goal: define the interfaces every platform implements, and de-Windowsify shared 
 >   silence. `IAudioCaptureBackend` now requires every backend to stay silent after `stopCapture`.
 > - `CapturePipe`, `Server`, `Devices`, `Keystroke` and `Settings` build on every platform, and
 >   the test suite runs on every CI leg (before, only Windows ran it). `Keystroke` injection is
->   split into `platform/win/KeystrokeWin.cpp` and the no-op `platform/KeystrokeStub.cpp`.
+>   split from `Keystroke` into the platform folders (finished in Phase 4).
 > - `platform/linux/`: capture, device list and hot-plug over the PulseAudio client API, which
 >   PipeWire implements too (D3). Playback devices are identified by their monitor source. The
 >   sound server converts to 48 kHz/16-bit/stereo itself, so soxr isn't used on Linux.
-> - `LinuxMain.cpp` is a command-line app without a window: it streams to the Android client and
->   prints keystrokes instead of injecting them (Phase 4). The window comes with Phase 5.
+> - `LinuxMain.cpp` is a command-line app without a window: it streams to the Android client. The
+>   window comes with Phase 5.
 >
 > Tested by script on PulseAudio 17 and PipeWire 1.6 with virtual devices and a simulated client.
 > **Still to test by hand:** Windows regression pass (switch devices while streaming, a 5.1/7.1
@@ -303,7 +303,24 @@ Order within phase: Windows first (preserve behavior), then Linux, then macOS.
 
 ---
 
-## Phase 4 — Keystroke Emulation (est. 3–4 days)
+## Phase 4 — Keystroke Emulation (est. 3–4 days) — 🔄 IN PROGRESS
+
+> Status: Windows and Linux done (steps 2, 3, 5), macOS (step 4) not started.
+> - `Server` only reports keystrokes, the app passes them to an `IKeystrokeInjector`. Windows:
+>   `KeystrokeInjectorWin`, the same `SendInput` code as before.
+> - Linux/X11: `X11KeystrokeInjector` uses XTest. `X11KeyMap.h` translates the virtual-key codes
+>   of the protocol; it covers every key of the Android client. A key is looked up by its symbol
+>   in the active keyboard layout, or by its place on a US keyboard if the layout doesn't have it
+>   (e.g. Latin letters on a Russian layout), which is also what Windows does. Numpad digits work
+>   regardless of Num Lock.
+> - Wayland (D7): disabled, with a message at the start. Detected by `XDG_SESSION_TYPE` and
+>   `WAYLAND_DISPLAY`.
+> - Step 1 (D8, abstract key enum) isn't done. Virtual-key codes stay on the wire, so the current
+>   Android client works unchanged.
+> - The X11 tests run on a virtual X server in CI and are skipped elsewhere by default.
+>
+> **Still to test by hand:** shortcuts from the Android app on Windows, and on Linux in an X11
+> session of a real desktop (media keys are handled by the desktop environment there).
 
 Goal: keyboard shortcuts from Android clients injected on all platforms.
 

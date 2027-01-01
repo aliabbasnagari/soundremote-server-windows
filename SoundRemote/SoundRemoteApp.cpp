@@ -20,6 +20,7 @@ processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 #include "audio/SoxrResampler.h"
 #include "platform/win/AudioCapture.h"
 #include "platform/win/DeviceEventListener.h"
+#include "platform/win/KeystrokeWin.h"
 #include "common/AppMessages.h"
 #include "common/Util.h"
 #include "domain/Clients.h"
@@ -117,6 +118,7 @@ void SoundRemoteApp::run() {
         clients_->addClientsListener(std::bind(&SoundRemoteApp::onClientsUpdate, this, _1));
         server_ = std::make_shared<Server>(clientPort, serverPort, ioContext_, clients_);
         clients_->addClientsListener(std::bind(&Server::onClientsUpdate, server_.get(), _1));
+        keystrokeInjector_ = std::make_unique<KeystrokeInjectorWin>();
         server_->setKeystrokeCallback(std::bind(&SoundRemoteApp::onReceiveKeystroke, this, _1));
         // io_context will run as long as the server works and waiting for incoming packets.
         ioContextThread_ = std::make_unique<std::thread>(
@@ -300,6 +302,7 @@ void SoundRemoteApp::updatePeakMeter() {
 }
 
 void SoundRemoteApp::onReceiveKeystroke(const Keystroke& keystroke) const {
+    keystrokeInjector_->send(keystroke);
     auto currentTextLength = Edit_GetTextLength(keystrokes_);
     Edit_SetSel(keystrokes_, currentTextLength, currentTextLength);
     tm now;

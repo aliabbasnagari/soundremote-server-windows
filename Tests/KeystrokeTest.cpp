@@ -1,3 +1,5 @@
+#include <vector>
+
 #include "pch.h"
 #include "domain/Keystroke.h"
 
@@ -34,5 +36,13 @@ namespace {
 		const Keystroke keystroke(0xB3, CTRL);
 
 		EXPECT_EQ(keystroke.toString(), L"Ctrl + Play/Pause Media");
+	}
+
+	TEST(KeystrokeTest, Keys) {
+		const Keystroke keystroke(0x57, ALT | SHIFT | CTRL | WIN);
+
+		EXPECT_EQ(keystroke.key(), 0x57);
+		EXPECT_EQ(keystroke.modKeys(), (std::vector<int>{ 0x5B, 0x11, 0x10, 0x12 }));
+		EXPECT_TRUE(Keystroke(0x57, 0).modKeys().empty());
 	}
 }

@@ -2,11 +2,7 @@
 
 #include <string>
 
-// Used on the platforms that can't emulate keystrokes yet, see Phase 4 in PHASES.md.
-
-void Keystroke::emulate() const {}
-
-// Key names for the US layout
+// Key names for the US layout, used on the platforms without a system function for it
 std::wstring Keystroke::layoutKeyName(int vkCode) {
 	if ((vkCode >= '0' && vkCode <= '9') || (vkCode >= 'A' && vkCode <= 'Z')) {
 		return { static_cast<wchar_t>(vkCode) };

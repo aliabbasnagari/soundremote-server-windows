@@ -200,6 +200,7 @@
     <ClInclude Include="network\UpdateChecker.h" />
     <ClInclude Include="platform\win\AudioCapture.h" />
     <ClInclude Include="platform\win\DeviceEventListener.h" />
+    <ClInclude Include="platform\win\KeystrokeWin.h" />
     <ClInclude Include="platform\win\WaveFormatUtil.h" />
     <ClInclude Include="portable\EndpointDevice.h" />
     <ClInclude Include="Settings.h" />

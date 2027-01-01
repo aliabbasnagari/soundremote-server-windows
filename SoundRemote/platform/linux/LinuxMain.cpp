@@ -12,6 +12,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include <boost/asio/error.hpp>
 #include <boost/asio/io_context.hpp>
@@ -27,10 +28,13 @@
 #include "domain/Keystroke.h"
 #include "network/NetUtil.h"
 #include "network/Server.h"
+#include "platform/linux/DesktopSession.h"
 #include "platform/linux/PulseAudioCapture.h"
 #include "platform/linux/PulseContext.h"
 #include "platform/linux/PulseDeviceEnumerator.h"
+#include "platform/linux/X11KeystrokeInjector.h"
 #include "portable/AudioError.h"
+#include "portable/IKeystrokeInjector.h"
 #include "portable/IMessageBox.h"
 
 using namespace std::placeholders;
@@ -138,10 +142,8 @@ namespace {
 					+ " is already in use. Is another SoundRemote server running?");
 			}
 			clients_->addClientsListener(std::bind(&Server::onClientsUpdate, server_.get(), _1));
-			server_->setKeystrokeCallback([](const Keystroke& keystroke) {
-				std::cout << "Keystroke ignored, not supported on Linux yet: "
-					<< Util::toUtf8(keystroke.toString()) << std::endl;
-			});
+			server_->setKeystrokeCallback(
+				[this](const Keystroke& keystroke) { onReceiveKeystroke(keystroke); });
 
 			std::cout << "SoundRemote " << SOUNDERMOTE_VERSION_STRING << ", UDP port " << serverPort
 				<< ". Addresses of this computer:";
@@ -149,6 +151,37 @@ namespace {
 				std::cout << ' ' << Util::toUtf8(address);
 			}
 			std::cout << std::endl;
+			initKeystrokes();
+		}
+
+		void initKeystrokes() {
+			std::string problem;
+			switch (detectDesktopSession(std::getenv("XDG_SESSION_TYPE"),
+				std::getenv("WAYLAND_DISPLAY"), std::getenv("DISPLAY"))) {
+			case DesktopSession::x11: {
+				auto injector = std::make_unique<X11KeystrokeInjector>();
+				if (injector->isAvailable()) {
+					keystrokeInjector_ = std::move(injector);
+					return;
+				}
+				problem = "couldn't connect to the X server";
+				break;
+			}
+			case DesktopSession::wayland:
+				problem = "Wayland doesn't let apps press keys in other apps. Log in to an X11 (Xorg) "
+					"session to use them";
+				break;
+			case DesktopSession::none:
+				problem = "there is no desktop session";
+				break;
+			}
+			std::cout << "Keyboard shortcuts are disabled: " << problem << '.' << std::endl;
+		}
+
+		void onReceiveKeystroke(const Keystroke& keystroke) const {
+			const bool sent = keystrokeInjector_ && keystrokeInjector_->send(keystroke);
+			std::cout << (sent ? "Keystroke: " : "Keystroke ignored: ")
+				<< Util::toUtf8(keystroke.toString()) << std::endl;
 		}
 
 		void initDevices() {
@@ -287,6 +320,7 @@ namespace {
 		std::unique_ptr<Settings> settings_;
 		std::shared_ptr<Clients> clients_;
 		std::shared_ptr<Server> server_;
+		std::unique_ptr<IKeystrokeInjector> keystrokeInjector_;
 		std::unique_ptr<CapturePipe> capturePipe_;
 		std::unique_ptr<Devices> devices_;
 		std::optional<std::wstring> captureDeviceId_;

@@ -1,17 +1,20 @@
-#include "domain/Keystroke.h"
+#include "KeystrokeWin.h"
 
 #include <Windows.h>
 
 #include <string>
 #include <vector>
 
-void Keystroke::emulate() const {
-	const auto keyCount = mods_.size() + 1;
+#include "domain/Keystroke.h"
+
+bool KeystrokeInjectorWin::send(const Keystroke& keystroke) {
+	const auto modKeys = keystroke.modKeys();
+	const auto keyCount = modKeys.size() + 1;
 	const auto inputLen = keyCount * 2;
 	std::vector<INPUT> inputs{ inputLen };
 
 	// All inputs
-	for (auto i = 0; i < inputLen; ++i) {
+	for (size_t i = 0; i < inputLen; ++i) {
 		inputs[i].type = INPUT_KEYBOARD;
 	}
 	// Second half of the inputs is KEYUP
@@ -20,23 +23,21 @@ void Keystroke::emulate() const {
 	}
 
 	// Set all but the middle pair of inputs to mods
-	int index = 0;
-	for (ModKeyVk modKey : mods_) {
-		inputs[index].ki.wVk = static_cast<int>(modKey);
-		inputs[inputLen - 1 - index].ki.wVk = static_cast<int>(modKey);
+	size_t index = 0;
+	for (const int modKey : modKeys) {
+		inputs[index].ki.wVk = static_cast<WORD>(modKey);
+		inputs[inputLen - 1 - index].ki.wVk = static_cast<WORD>(modKey);
 		++index;
 	}
 	
 	// Set the pair of inputs in the middle to the main key
-	inputs[inputLen / 2 - 1].ki.wVk = key_;
+	const auto key = static_cast<WORD>(keystroke.key());
+	inputs[inputLen / 2 - 1].ki.wVk = key;
 	inputs[inputLen / 2 - 1].ki.dwFlags = KEYEVENTF_EXTENDEDKEY;
-	inputs[inputLen / 2].ki.wVk = key_;
+	inputs[inputLen / 2].ki.wVk = key;
 	inputs[inputLen / 2].ki.dwFlags = KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY;
 
-	const int eventsInserted = SendInput(static_cast<UINT>(inputLen), inputs.data(), sizeof(INPUT));
-	if (eventsInserted != inputLen) {
-		//TODO: handle SendInput error
-	}
+	return SendInput(static_cast<UINT>(inputLen), inputs.data(), sizeof(INPUT)) == inputLen;
 }
 
 std::wstring Keystroke::layoutKeyName(int vkCode) {

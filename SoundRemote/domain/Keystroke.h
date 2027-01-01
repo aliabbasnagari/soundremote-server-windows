@@ -2,6 +2,7 @@
 
 #include <string>
 #include <unordered_set>
+#include <vector>
 
 class Keystroke {
 public:
@@ -16,10 +17,15 @@ public:
 	/// </param>
     Keystroke(int key, int mods);
 
-    /// <summary>
-    /// Emulates the keystroke.
-    /// </summary>
-    void emulate() const;
+	/// <summary>
+	/// Virtual-key code of the main key.
+	/// </summary>
+	int key() const;
+
+	/// <summary>
+	/// Virtual-key codes of the modifier keys, in the order to press them.
+	/// </summary>
+	std::vector<int> modKeys() const;
 
     std::wstring toString() const;
 

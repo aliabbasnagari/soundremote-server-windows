@@ -157,21 +157,31 @@ if(WIN32)
 		Tests/header_tests/UpdateCheckerHTest.cpp
 	)
 else()
-	# Keystroke emulation outside Windows is Phase 4, see PHASES.md.
-	target_sources(soundremote_core PRIVATE SoundRemote/platform/KeystrokeStub.cpp)
+	target_sources(soundremote_core PRIVATE SoundRemote/platform/UsKeyNames.cpp)
 
 	if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 		# From the distribution, not vcpkg: the client library has to match the sound server.
 		find_package(PkgConfig REQUIRED)
 		pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
+		pkg_check_modules(XTEST REQUIRED IMPORTED_TARGET x11 xtst)
 
 		add_executable(SoundRemote
 			SoundRemote/platform/linux/LinuxMain.cpp
 			SoundRemote/platform/linux/PulseAudioCapture.cpp
 			SoundRemote/platform/linux/PulseContext.cpp
 			SoundRemote/platform/linux/PulseDeviceEnumerator.cpp
+			SoundRemote/platform/linux/X11KeystrokeInjector.cpp
 		)
-		target_link_libraries(SoundRemote PRIVATE soundremote_core PkgConfig::PULSE)
+		target_link_libraries(SoundRemote PRIVATE
+			soundremote_core
+			PkgConfig::PULSE
+			PkgConfig::XTEST
+		)
+
+		list(APPEND TEST_SOURCES
+			SoundRemote/platform/linux/X11KeystrokeInjector.cpp
+			Tests/LinuxKeystrokeTest.cpp
+		)
 	else()
 		# macOS: only the shared code is built, audio capture is not implemented yet.
 		add_executable(SoundRemote
@@ -195,5 +205,9 @@ target_link_libraries(Tests PRIVATE
 	soundremote_core
 	GTest::gmock_main
 )
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+	target_link_libraries(Tests PRIVATE PkgConfig::XTEST)
+endif()
 
 add_test(NAME Tests COMMAND Tests)

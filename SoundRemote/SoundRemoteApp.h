@@ -21,6 +21,7 @@ struct ClientInfo;
 class DeviceEventListener;
 class Devices;
 class Keystroke;
+class KeystrokeInjectorWin;
 class Server;
 class Settings;
 class UpdateChecker;
@@ -62,6 +63,7 @@ private:
 	std::unique_ptr<Settings> settings_;
 	std::shared_ptr<Clients> clients_;
 	std::unique_ptr<UpdateChecker> updateChecker_;
+	std::unique_ptr<KeystrokeInjectorWin> keystrokeInjector_;
 	std::unique_ptr<Devices> devices_;
 	// Each registered listener must be unregistered before release.
 	// Currently, listener is registered in initDevices method and unregistered in the destructor.

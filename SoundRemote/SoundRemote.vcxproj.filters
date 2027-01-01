@@ -105,6 +105,9 @@
     <ClInclude Include="platform\win\DeviceEventListener.h">
       <Filter>Header Files\Platform</Filter>
     </ClInclude>
+    <ClInclude Include="platform\win\KeystrokeWin.h">
+      <Filter>Header Files\Platform</Filter>
+    </ClInclude>
     <ClInclude Include="platform\win\WaveFormatUtil.h">
       <Filter>Header Files\Platform</Filter>
     </ClInclude>
