@@ -61,4 +61,6 @@ private:
 	KeystrokeCallback keystrokeCallback_;
 	std::shared_ptr<Clients> clients_;
 	std::unordered_map<Audio::Compression, std::forward_list<Net::Address>> clientsCache_;
+	/// The last packet couldn't be sent because there is no network
+	bool networkUnavailable_ = false;
 };

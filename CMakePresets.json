@@ -75,6 +75,9 @@
 			"inherits": "base",
 			"displayName": "macOS (Clang)",
 			"generator": "Ninja",
+			"cacheVariables": {
+				"VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/cmake/triplets"
+			},
 			"condition": {
 				"type": "equals",
 				"lhs": "${hostSystemName}",

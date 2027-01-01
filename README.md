@@ -36,7 +36,7 @@ The Linux keyboard tests are skipped unless `SOUNDREMOTE_TEST_DISPLAY` names an 
 press keys on. Use a separate one, e.g.
 `xvfb-run -a sh -c 'SOUNDREMOTE_TEST_DISPLAY=$DISPLAY ctest --preset linux-gcc'`.
 
-On macOS the build currently produces the tests and a stub `SoundRemote` binary.
+On macOS the build also compiles wxWidgets the first time, which takes a while.
 
 ## Linux (preview)
 
@@ -72,3 +72,42 @@ Keyboard shortcuts received from the client:
   volume keys.
 
 The app says at the start if some of the keys don't work.
+
+## macOS (preview)
+
+Needs macOS 12 or newer. There are two programs. They share the settings, so use one at a time:
+
+- `SoundRemote.app` has a window like the one on Windows.
+- `SoundRemote` runs in a terminal and has the same options as on Linux, see above.
+
+They aren't signed with an Apple certificate, so macOS blocks them after a download. To allow them,
+run this in the folder with the programs:
+
+```sh
+xattr -dr com.apple.quarantine SoundRemote SoundRemote.app
+```
+
+Settings are stored in `~/Library/Application Support/SoundRemote/settings.ini`.
+
+**Audio.** On macOS 14.2 and newer every playback device can be captured. Older versions need a
+virtual device like [BlackHole](https://existential.audio/blackhole): install it and select it as the
+sound output. To hear the audio on the Mac too, create a Multi-Output Device with BlackHole and the
+speakers in Audio MIDI Setup and select that.
+
+**Permissions.** macOS asks for them when they are needed. They are in System Settings > Privacy &
+Security:
+
+| Permission | Needed for |
+|---|---|
+| Screen & System Audio Recording | capturing playback devices on macOS 14.2 and newer |
+| Microphone | recording devices, and BlackHole |
+| Local Network | sending audio to the phone, on macOS 15 and newer |
+| Accessibility | keyboard shortcuts, media and volume keys |
+
+The terminal version uses the permissions of the terminal app. Some terminal apps don't ask for the
+audio permission, add them to the list by hand then. Start SoundRemote again after changing a
+permission. After an update macOS can ignore a permission that looks enabled: remove SoundRemote from
+the list and allow it again.
+
+**Keyboard shortcuts.** `Win` is Command and `Alt` is Option. Print Screen, Scroll Lock and Pause are
+F13, F14 and F15, like on Mac keyboards. macOS has no key that stops playback.

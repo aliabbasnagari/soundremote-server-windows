@@ -37,6 +37,8 @@ jobs:
           - name: macOS (Clang)
             os: macos-latest
             preset: macos
+            artifact: SoundRemote-macos-arm64
+            artifact-path: SoundRemote-macos.zip
 
     steps:
       - name: Checkout
@@ -46,7 +48,7 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           if [ "$RUNNER_OS" = "macOS" ]; then
-            brew install ninja
+            brew install ninja pkgconf
           else
             sudo apt-get update -qq
             sudo apt-get install -y ninja-build pkg-config libpulse-dev libxtst-dev libdbus-1-dev libei-dev libxkbcommon-dev libwxgtk3.2-dev xvfb
@@ -74,6 +76,21 @@ jobs:
       - name: Test (with an X server for the keyboard tests)
         if: runner.os == 'Linux'
         run: xvfb-run -a sh -c 'SOUNDREMOTE_TEST_DISPLAY=$DISPLAY ctest --preset ${{ matrix.preset }}'
+
+      - name: Check the programs and pack them (macOS)
+        # The zip keeps the permissions of the files, upload-artifact doesn't
+        if: runner.os == 'macOS'
+        working-directory: out/build/${{ matrix.preset }}
+        run: |
+          ./SoundRemote --version
+          ./SoundRemote --list-devices
+          codesign --verify --verbose SoundRemote SoundRemote.app
+          plutil -lint SoundRemote.app/Contents/Info.plist
+          vtool -show-build SoundRemote
+          otool -L SoundRemote.app/Contents/MacOS/SoundRemote
+          mkdir package
+          cp -R SoundRemote SoundRemote.app package
+          ditto -c -k package SoundRemote-macos.zip
 
       - name: Upload artifact
         if: matrix.artifact

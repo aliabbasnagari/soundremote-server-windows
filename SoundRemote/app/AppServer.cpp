@@ -1,9 +1,8 @@
-#include "LinuxServer.h"
+#include "AppServer.h"
 
 #include <algorithm>
 #include <chrono>
 #include <csignal>
-#include <cstdlib>
 #include <functional>
 #include <stdexcept>
 #include <utility>
@@ -14,24 +13,15 @@
 
 #include "Settings.h"
 #include "audio/CapturePipe.h"
+#include "audio/SoxrResampler.h"
 #include "common/Util.h"
 #include "domain/Clients.h"
 #include "domain/Devices.h"
 #include "domain/Keystroke.h"
 #include "network/NetUtil.h"
 #include "network/Server.h"
-#include "platform/linux/DesktopMediaKeys.h"
-#include "platform/linux/DesktopSession.h"
-#include "platform/linux/MediaPlayers.h"
-#ifdef SOUNDREMOTE_HAS_LIBEI
-#include "platform/linux/PortalKeystrokeInjector.h"
-#endif
-#include "platform/linux/PulseAudioCapture.h"
-#include "platform/linux/PulseContext.h"
-#include "platform/linux/PulseVolume.h"
-#include "platform/linux/SessionBus.h"
-#include "platform/linux/X11KeystrokeInjector.h"
 #include "portable/AudioError.h"
+#include "portable/IAudioCaptureBackend.h"
 #include "portable/IKeystrokeInjector.h"
 
 using namespace std::placeholders;
@@ -40,40 +30,19 @@ namespace {
 	constexpr auto peakPeriod = std::chrono::milliseconds(33);
 }
 
-LinuxServer::LinuxServer(const std::filesystem::path& config, std::optional<std::string> device,
+AppServer::AppServer(const std::filesystem::path& config, std::optional<std::string> device,
 	Events events)
 	: device_(std::move(device)), events_(std::move(events)),
-	pulse_(std::make_shared<PulseContext>("SoundRemote")), enumerator_(pulse_, ioContext_),
-	signals_(ioContext_, SIGINT, SIGTERM), peakTimer_(ioContext_) {
+	platform_(Platform::create(ioContext_)), signals_(ioContext_, SIGINT, SIGTERM), peakTimer_(ioContext_) {
 	std::filesystem::create_directories(std::filesystem::absolute(config).parent_path());
 	settings_ = std::make_unique<Settings>(config.string());
 }
 
-LinuxServer::~LinuxServer() {
-	enumerator_.unregisterDeviceEvents();
-	pulse_->setDisconnectCallback(nullptr);
+AppServer::~AppServer() {
+	platform_->deviceEnumerator().unregisterDeviceEvents();
 }
 
-std::filesystem::path LinuxServer::defaultConfigPath() {
-	const auto fileName = std::filesystem::path("soundremote") / "settings.ini";
-	// The specification requires to ignore relative paths
-	const char* configHome = std::getenv("XDG_CONFIG_HOME");
-	if (configHome && std::filesystem::path(configHome).is_absolute()) {
-		return configHome / fileName;
-	}
-	const char* home = std::getenv("HOME");
-	if (!home || !*home) {
-		throw std::runtime_error("HOME is not set, use --config to set the settings file.");
-	}
-	return std::filesystem::path(home) / ".config" / fileName;
-}
-
-void LinuxServer::run() {
-	pulse_->setDisconnectCallback([this]() {
-		boost::asio::post(ioContext_, []() {
-			throw std::runtime_error("Lost connection to the sound server.");
-		});
-	});
+void AppServer::run() {
 	signals_.async_wait([this](const boost::system::error_code& ec, int) {
 		if (!ec) { shutdown(); }
 	});
@@ -92,24 +61,24 @@ void LinuxServer::run() {
 	}
 }
 
-void LinuxServer::stop() {
+void AppServer::stop() {
 	boost::asio::post(ioContext_, [this]() { shutdown(); });
 }
 
-void LinuxServer::selectDevice(const int deviceKey) {
+void AppServer::selectDevice(const int deviceKey) {
 	boost::asio::post(ioContext_, [this, deviceKey]() { devices_->onDeviceSelected(deviceKey); });
 }
 
-void LinuxServer::setMuted(const bool muted) {
+void AppServer::setMuted(const bool muted) {
 	boost::asio::post(ioContext_, [this, muted]() {
 		muted_ = muted;
 		if (capturePipe_) { capturePipe_->setMuted(muted); }
 	});
 }
 
-void LinuxServer::startServer() {
+void AppServer::startServer() {
 	clients_ = std::make_shared<Clients>();
-	clients_->addClientsListener(std::bind(&LinuxServer::onClientsUpdate, this, _1));
+	clients_->addClientsListener(std::bind(&AppServer::onClientsUpdate, this, _1));
 	const auto serverPort = settings_->getServerPort();
 	try {
 		server_ = std::make_shared<Server>(settings_->getClientPort(), serverPort, ioContext_,
@@ -129,62 +98,21 @@ void LinuxServer::startServer() {
 		banner += ' ' + Util::toUtf8(address);
 	}
 	detail(banner);
-	initKeystrokes();
+	keystrokeInjector_ = platform_->createKeystrokeInjector(*settings_, events_.message);
 }
 
-void LinuxServer::initKeystrokes() {
-	const auto session = detectDesktopSession(std::getenv("XDG_SESSION_TYPE"),
-		std::getenv("WAYLAND_DISPLAY"), std::getenv("DISPLAY"));
-	const auto report = [this](const std::string& message) { events_.message(message); };
-	if (session == DesktopSession::x11) {
-		auto injector = std::make_unique<X11KeystrokeInjector>();
-		if (injector->isAvailable()) {
-			keystrokeInjector_ = std::move(injector);
-			return;
-		}
-		report("Couldn't connect to the X server.");
-	} else if (session == DesktopSession::none) {
-		report("There is no desktop session.");
-	}
-
-	std::shared_ptr<SessionBus> bus;
-	try {
-		bus = std::make_shared<SessionBus>(ioContext_);
-	} catch (const std::runtime_error& e) {
-		report(std::string("Only volume keys work. ") + e.what());
-	}
-	std::unique_ptr<IKeystrokeInjector> otherKeys;
-	if (bus && session == DesktopSession::wayland) {
-#ifdef SOUNDREMOTE_HAS_LIBEI
-		otherKeys = std::make_unique<PortalKeystrokeInjector>(ioContext_, bus,
-			PortalKeystrokeInjector::TokenStorage{
-				[this]() { return settings_->getKeyboardPermissionToken(); },
-				[this](const std::string& token) {
-					settings_->setKeyboardPermissionToken(token);
-				}
-			}, report);
-#else
-		report("Only media and volume keys work: SoundRemote was built without libei.");
-#endif
-	} else if (bus) {
-		report("Only media and volume keys work.");
-	}
-	keystrokeInjector_ = std::make_unique<DesktopMediaKeys>(
-		std::make_unique<PulseVolume>(pulse_),
-		bus ? std::make_unique<MediaPlayers>(bus) : nullptr, std::move(otherKeys), report);
-}
-
-void LinuxServer::onReceiveKeystroke(const Keystroke& keystroke) const {
+void AppServer::onReceiveKeystroke(const Keystroke& keystroke) const {
 	const bool sent = keystrokeInjector_ && keystrokeInjector_->send(keystroke);
 	events_.keystroke(Util::toUtf8(keystroke.toString()), sent);
 }
 
-void LinuxServer::initDevices() {
+void AppServer::initDevices() {
+	auto& enumerator = platform_->deviceEnumerator();
 	devices_ = std::make_unique<Devices>(
 		[this]() { return settings_->getCaptureDevice(); },
 		[this](std::wstring id) { settings_->setCaptureDevice(id); },
-		[this](DeviceFlow flow) { return enumerator_.getEndpointDevices(flow); },
-		[this](DeviceFlow flow) { return enumerator_.getDefaultDeviceId(flow); },
+		[&enumerator](DeviceFlow flow) { return enumerator.getEndpointDevices(flow); },
+		[&enumerator](DeviceFlow flow) { return enumerator.getDefaultDeviceId(flow); },
 		[this](const std::list<DeviceUIState>& devices, std::optional<int> key) {
 			if (events_.deviceList) { events_.deviceList(devices, key); }
 		},
@@ -193,7 +121,7 @@ void LinuxServer::initDevices() {
 		},
 		[this](std::optional<std::wstring> id) { onDeviceIdUpdated(id); }
 	);
-	enumerator_.registerDeviceEvents(this);
+	enumerator.registerDeviceEvents(this);
 	if (device_) {
 		const auto previousDevice = settings_->getCaptureDevice();
 		settings_->setCaptureDevice(Util::fromUtf8(*device_));
@@ -203,6 +131,12 @@ void LinuxServer::initDevices() {
 				+ "\" is not available, see --list-devices.");
 		}
 	} else if (!devices_->loadDevice()) {
+		if (const auto problem = platform_->playbackProblem()) {
+			// Streaming the microphone instead would be a bad surprise
+			events_.message(*problem);
+			selectPlaybackLater_ = true;
+			return;
+		}
 		devices_->selectDefaultDevice();
 	}
 	if (!captureDeviceId_) {
@@ -210,7 +144,7 @@ void LinuxServer::initDevices() {
 	}
 }
 
-void LinuxServer::shutdown() {
+void AppServer::shutdown() {
 	detail("Stopping.");
 	try {
 		server_->sendDisconnectBlocking();
@@ -222,27 +156,31 @@ void LinuxServer::shutdown() {
 	ioContext_.stop();
 }
 
-void LinuxServer::onDeviceAdded() {
+void AppServer::onDeviceAdded() {
 	devices_->onDeviceAdded();
 	resumeCapture();
 }
 
-void LinuxServer::onDeviceRemoved(const std::wstring& removedDeviceId) {
+void AppServer::onDeviceRemoved(const std::wstring& removedDeviceId) {
 	devices_->onDeviceRemoved(removedDeviceId);
 }
 
-void LinuxServer::onDefaultDeviceChanged(const DeviceFlow flow,
+void AppServer::onDefaultDeviceChanged(const DeviceFlow flow,
 	const std::optional<std::wstring>& newDeviceId) {
 	devices_->onDefaultDeviceChanged(flow, newDeviceId);
 	// PipeWire has no default device for a moment after the current one is removed
 	resumeCapture();
 }
 
-void LinuxServer::resumeCapture() {
-	if (!captureDeviceId_) { devices_->loadDevice(); }
+void AppServer::resumeCapture() {
+	if (captureDeviceId_ || devices_->loadDevice()) { return; }
+	if (selectPlaybackLater_ && !platform_->playbackProblem()) {
+		selectPlaybackLater_ = false;
+		devices_->selectDefaultDevice();
+	}
 }
 
-void LinuxServer::onDeviceIdUpdated(const std::optional<std::wstring>& deviceId) {
+void AppServer::onDeviceIdUpdated(const std::optional<std::wstring>& deviceId) {
 	if (deviceId == captureDeviceId_) { return; }
 	captureDeviceId_ = deviceId;
 	// Posted so that a capture error doesn't interrupt the device update
@@ -256,11 +194,13 @@ void LinuxServer::onDeviceIdUpdated(const std::optional<std::wstring>& deviceId)
 	});
 }
 
-void LinuxServer::startCapture(const std::wstring& deviceId) {
+void AppServer::startCapture(const std::wstring& deviceId) {
 	capturePipe_ = std::make_unique<CapturePipe>(
 		deviceId,
-		std::make_unique<PulseAudioCapture>(pulse_, ioContext_),
-		nullptr,	// PulseAudioCapture never needs a resampler
+		platform_->createCapture([this]() { restartCapture(); }, events_.message),
+		[](const Audio::Format& input, const Audio::Format& output) {
+			return std::make_unique<SoxrResampler>(input, output);
+		},
 		server_, ioContext_, muted_);
 	clients_->addClientsListener(
 		std::bind(&CapturePipe::onClientsUpdate, capturePipe_.get(), _1));
@@ -268,14 +208,20 @@ void LinuxServer::startCapture(const std::wstring& deviceId) {
 	detail("Capturing " + Util::toUtf8(deviceId));
 }
 
-void LinuxServer::stopCapture() {
+void AppServer::stopCapture() {
 	if (!capturePipe_) { return; }
 	clients_->removeClientsListener(
 		std::bind(&CapturePipe::onClientsUpdate, capturePipe_.get(), _1));
 	capturePipe_.reset();
 }
 
-void LinuxServer::onClientsUpdate(std::forward_list<ClientInfo> clients) {
+void AppServer::restartCapture() {
+	if (!captureDeviceId_) { return; }
+	stopCapture();
+	startCapture(*captureDeviceId_);
+}
+
+void AppServer::onClientsUpdate(std::forward_list<ClientInfo> clients) {
 	std::set<std::string> addresses;
 	for (const auto& client : clients) {
 		addresses.insert(client.address.to_string());
@@ -295,7 +241,7 @@ void LinuxServer::onClientsUpdate(std::forward_list<ClientInfo> clients) {
 	if (events_.clients) { events_.clients(clientAddresses_); }
 }
 
-void LinuxServer::updatePeak() {
+void AppServer::updatePeak() {
 	// The backend reports -1 until it has any audio
 	const float peak = capturePipe_ ? std::max(capturePipe_->getPeakValue(), 0.0f) : 0.0f;
 	if (peak != lastPeak_) {
@@ -308,6 +254,6 @@ void LinuxServer::updatePeak() {
 	});
 }
 
-void LinuxServer::detail(const std::string& text) const {
+void AppServer::detail(const std::string& text) const {
 	if (events_.detail) { events_.detail(text); }
 }

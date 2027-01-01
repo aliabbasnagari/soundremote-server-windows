@@ -9,23 +9,24 @@
 #include <boost/asio/io_context.hpp>
 #include <version.h>
 
+#include "app/AppServer.h"
+#include "app/Platform.h"
 #include "common/Util.h"
-#include "platform/linux/LinuxServer.h"
-#include "platform/linux/PulseContext.h"
-#include "platform/linux/PulseDeviceEnumerator.h"
+#include "portable/IDeviceEnumerator.h"
 #include "portable/IMessageBox.h"
 
 namespace {
-	constexpr auto usage =
+	const auto usage = std::string(
 		"Usage: SoundRemote [options]\n"
 		"\n"
 		"Streams audio of this computer to SoundRemote clients. Press Ctrl+C to stop.\n"
-		"SoundRemote-gui is the version with a window. Both use the same settings.\n"
+		"There is also a version with a window. Both use the same settings.\n"
 		"\n"
 		"  --list-devices  list the audio devices and exit\n"
 		"  --device ID     capture this device and remember it. ID is one from --list-devices,\n"
 		"                  \"default_playback\" or \"default_recording\"\n"
-		"  --config FILE   settings file, by default ~/.config/soundremote/settings.ini\n"
+		"  --config FILE   settings file, by default\n"
+		"                  ") + Platform::defaultConfigDescription() + "\n"
 		"  --version       show the version and exit\n"
 		"  --help          show this help and exit\n";
 
@@ -47,7 +48,8 @@ namespace {
 
 	void listDevices() {
 		boost::asio::io_context ioContext;
-		PulseDeviceEnumerator enumerator(std::make_shared<PulseContext>("SoundRemote"), ioContext);
+		const auto platform = Platform::create(ioContext);
+		auto& enumerator = platform->deviceEnumerator();
 		for (const auto flow : { DeviceFlow::render, DeviceFlow::capture }) {
 			std::cout << (DeviceFlow::render == flow ? "Playback devices:\n"
 				: "Recording devices:\n");
@@ -58,17 +60,20 @@ namespace {
 			}
 		}
 		std::cout << "* is the system default" << std::endl;
+		if (const auto problem = platform->playbackProblem()) {
+			std::cout << *problem << std::endl;
+		}
 	}
 
 	void run(const Options& options) {
 		const auto print = [](const std::string& text) { std::cout << text << std::endl; };
-		LinuxServer::Events events;
+		AppServer::Events events;
 		events.message = print;
 		events.detail = print;
 		events.keystroke = [](const std::string& name, bool sent) {
 			std::cout << (sent ? "Keystroke: " : "Keystroke ignored: ") << name << std::endl;
 		};
-		LinuxServer(options.config, options.device, events).run();
+		AppServer(options.config, options.device, events).run();
 	}
 }
 
@@ -103,7 +108,7 @@ int main(int argc, char* argv[]) {
 			}
 		}
 		if (options.config.empty() && !options.listDevices) {
-			options.config = LinuxServer::defaultConfigPath();
+			options.config = Platform::defaultConfigPath();
 		}
 		if (options.listDevices) {
 			listDevices();

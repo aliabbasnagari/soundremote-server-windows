@@ -1,7 +1,9 @@
 #include "Server.h"
 
 #include <array>
+#include <cerrno>
 #include <cstdlib>
+#include <utility>
 
 #include <boost/asio/co_spawn.hpp>
 #include <boost/asio/detached.hpp>
@@ -17,6 +19,20 @@ using boost::asio::detached;
 using boost::asio::use_awaitable;
 using namespace std::chrono_literals;
 using namespace std::placeholders;
+
+namespace {
+    // The network can come back. Until then clients are removed by timeout.
+    bool isNetworkUnavailable(const boost::system::error_code& ec) {
+        return ec == boost::asio::error::host_unreachable
+            || ec == boost::asio::error::network_unreachable
+            || ec == boost::asio::error::network_down
+#ifdef __APPLE__
+            || ec == boost::system::errc::make_error_code(boost::system::errc::no_buffer_space)
+            || ec == boost::system::error_code(EHOSTDOWN, boost::system::system_category())
+#endif
+            ;
+    }
+}
 
 Server::Server(int clientPort, int serverPort, boost::asio::io_context& ioContext,
     std::shared_ptr<Clients> clients) :
@@ -180,9 +196,17 @@ void Server::send(const Net::Address& address, const std::shared_ptr<std::vector
 // std::shared_ptr with the packet is passed to keep data alive until the handler call
 void Server::handleSend(const std::shared_ptr<std::vector<char>> packet,
     const boost::system::error_code& ec, std::size_t bytes) {
+    if (isNetworkUnavailable(ec)) {
+        // Reported once, as there are about 100 packets a second
+        if (!std::exchange(networkUnavailable_, true)) {
+            Util::showError("Can't send to the client: " + ec.message() + ".");
+        }
+        return;
+    }
     if (ec) {
         throw std::runtime_error(Util::makeAppErrorText("Server send", ec.what()));
     }
+    networkUnavailable_ = false;
 }
 
 void Server::startMaintenanceTimer() {

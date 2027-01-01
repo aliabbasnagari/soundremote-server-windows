@@ -262,7 +262,22 @@ Goal: define the interfaces every platform implements, and de-Windowsify shared 
 > Tested by script on PulseAudio 17 and PipeWire 1.6 with virtual devices and a simulated client.
 > **Still to test by hand:** Windows regression pass (switch devices while streaming, a 5.1/7.1
 > device, a 44.1 kHz device), and Linux with real hardware and the Android app.
-> **Not started:** macOS capture (steps 9-12), the latency measurements of step 14.
+>
+> Fifth increment: macOS capture (steps 9-12). **Written without a Mac and not run on one yet.**
+> - `app/`: the Linux server became `AppServer`, shared with macOS. It and the two programs (the
+>   former `LinuxMain.cpp` and `LinuxGuiMain.cpp`) get what differs from a `Platform`, implemented
+>   in `platform/linux` and `platform/macos`. The comparison of device lists for hot-plug is
+>   shared too (`SnapshotDeviceEnumerator`).
+> - `platform/macos/`: on macOS 14.2+ playback devices are captured with a process tap inside a
+>   private aggregate device (`ProcessTap`). Before that, loopback devices like BlackHole are
+>   listed as the playback devices. If there is none, the app explains it and selects nothing,
+>   rather than the microphone.
+> - Audio arrives as float32 at the rate of the device, soxr converts it. If the rate changes
+>   (Bluetooth headsets do it when their microphone is used), the capture is restarted.
+> - `Server` no longer exits when a packet can't be sent because there is no network. macOS also
+>   reports that while the Local Network permission is missing.
+>
+> **Not started:** the latency measurements of step 14.
 
 Goal: working audio capture + resampling + Opus encode on all three platforms.
 Order within phase: Windows first (preserve behavior), then Linux, then macOS.
@@ -278,8 +293,8 @@ Order within phase: Windows first (preserve behavior), then Linux, then macOS.
 4. Implement device enumeration (sinks + monitor sources for loopback).
 5. Implement capture callback (PulseAudio/PipeWire stream callbacks; ALSA if chosen).
 6. Implement hot-plug via registry/context subscribe callbacks.
-7. Compute peak metering from PCM buffers (no native API). Done in `PulseAudioCapture`; move it
-   to shared code when macOS needs it.
+7. Compute peak metering from PCM buffers (no native API). Done in `PulseAudioCapture`
+   and `CoreAudioCapture`.
 8. Wire in the existing `EncoderOpus.cpp` (unchanged). No resampler: the sound server converts.
 
 ### Steps — macOS (2–3 days, per D2/D6)
@@ -306,7 +321,10 @@ Order within phase: Windows first (preserve behavior), then Linux, then macOS.
 
 ## Phase 4 — Keystroke Emulation (est. 3–4 days) — 🔄 IN PROGRESS
 
-> Status: Windows and Linux done (steps 2, 3, 5), macOS (step 4) not started.
+> Status: Windows and Linux done (steps 2, 3, 5). macOS (step 4) is written, not run on a Mac yet.
+> - macOS: `MacKeystrokeInjector` posts CoreGraphics events. Win is Command and Alt is Option.
+>   Letters are looked up in the current layout. The Accessibility permission is requested when
+>   the first shortcut arrives. macOS has no key for "stop playback" and the browser keys.
 > - `Server` only reports keystrokes, the app passes them to an `IKeystrokeInjector`. Windows:
 >   `KeystrokeInjectorWin`, the same `SendInput` code as before.
 > - Linux/X11: `X11KeystrokeInjector` uses XTest. `X11KeyMap.h` translates the virtual-key codes
@@ -360,11 +378,12 @@ Goal: keyboard shortcuts from Android clients injected on all platforms.
 
 ## Phase 5 — UI Rewrite (est. 4–6 days) — 🔄 IN PROGRESS
 
-> Status: the wxWidgets window works on Linux. Windows still uses the Win32 one, macOS has none.
+> Status: the wxWidgets window works on Linux and is built for macOS (`SoundRemote.app`, not run on
+> a Mac yet). Windows still uses the Win32 one.
 > - Linux has two programs: `SoundRemote` (terminal, no GUI libraries, for headless computers) and
->   `SoundRemote-gui`. Both are thin layers over `LinuxServer`, which reports what happens with
+>   `SoundRemote-gui`. Both are thin layers over `AppServer`, which reports what happens with
 >   callbacks.
-> - `ui/wx/MainWindow` has no platform code and doesn't know about the server, so macOS can use it.
+> - `ui/wx/MainWindow` has no platform code and doesn't know about the server, so macOS uses it too.
 >   The server runs on its own thread and reaches the window with `CallAfter`.
 > - Differences from Windows: the key list is called "Activity" and shows messages too, and errors
 >   the server recovers from go there instead of a dialog. No update check yet (Phase 6).
@@ -410,7 +429,7 @@ Goal: replace WinHTTP update check and remaining OS services.
 2. Compare against the Phase-2 compile-time `version.h`; surface "update available" via UI.
 3. Config file location: keep SimpleIni, but pick per-OS paths —
    Windows `%APPDATA%`, Linux `~/.config/soundremote/`, macOS `~/Library/Application
-   Support/soundremote/`.
+   Support/SoundRemote/`.
 
 ### Checkpoint
 - ✅ Update check works on all three platforms; settings persist across restarts.

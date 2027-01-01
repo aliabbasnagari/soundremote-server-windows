@@ -73,12 +73,7 @@ void Util::showError(const std::string& text) {
 	}
 	messageBox_->showError(wide);
 #else
-	std::wstring wide;
-	wide.reserve(text.size());
-	for (const char c : text) {
-		wide.push_back(static_cast<wchar_t>(static_cast<unsigned char>(c)));
-	}
-	messageBox_->showError(wide);
+	messageBox_->showError(fromUtf8(text));
 #endif
 }
 

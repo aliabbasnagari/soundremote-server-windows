@@ -76,13 +76,15 @@ MainWindow::MainWindow(Actions actions)
 }
 
 void MainWindow::createMenu() {
-	auto* file = new wxMenu;
-	file->Append(wxID_EXIT, "E&xit\tCtrl+Q");
 	auto* help = new wxMenu;
 	const auto homepageId = help->Append(wxID_ANY, "&Homepage")->GetId();
 	help->Append(wxID_ABOUT, "&About...");
 	auto* bar = new wxMenuBar;
+#ifndef __WXOSX__	// The menu of the application has Quit there
+	auto* file = new wxMenu;
+	file->Append(wxID_EXIT, "E&xit\tCtrl+Q");
 	bar->Append(file, "&File");
+#endif
 	bar->Append(help, "&Help");
 	SetMenuBar(bar);
 

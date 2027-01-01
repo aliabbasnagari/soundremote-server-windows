@@ -6,6 +6,11 @@
     "simpleini",
     "opus",
     "soxr",
-    "gtest"
+    "gtest",
+    {
+      "name": "wxwidgets",
+      "default-features": false,
+      "platform": "osx"
+    }
   ]
 }

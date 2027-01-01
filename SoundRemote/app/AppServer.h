@@ -13,7 +13,7 @@
 #include <boost/asio/signal_set.hpp>
 #include <boost/asio/steady_timer.hpp>
 
-#include "platform/linux/PulseDeviceEnumerator.h"
+#include "app/Platform.h"
 #include "portable/IDeviceEnumerator.h"
 #include "ui/DeviceUIState.h"
 
@@ -21,17 +21,15 @@ class CapturePipe;
 class Clients;
 class Devices;
 class Keystroke;
-class PulseContext;
 class Server;
 class Settings;
 struct ClientInfo;
-struct IKeystrokeInjector;
 
 /// <summary>
-/// The Linux server without a user interface, shared by the terminal and the GUI programs.
-/// Everything runs on the thread that calls <c>run</c>, except for PulseAudio callbacks.
+/// The server without a user interface, shared by the terminal and the GUI programs of Linux and
+/// macOS. Everything runs on the thread that calls <c>run</c>.
 /// </summary>
-class LinuxServer final : private IDeviceEvents {
+class AppServer final : private IDeviceEvents {
 public:
 	/// <summary>
 	/// What happens in the server. Called on the server thread. Errors that don't stop the server
@@ -59,14 +57,11 @@ public:
 	/// <param name="config">Settings file, created if it doesn't exist.</param>
 	/// <param name="device">Id of the device to select instead of the saved one.</param>
 	/// <exception cref="std::exception">Thrown if there is no sound server.</exception>
-	LinuxServer(const std::filesystem::path& config, std::optional<std::string> device,
+	AppServer(const std::filesystem::path& config, std::optional<std::string> device,
 		Events events);
-	~LinuxServer() override;
-	LinuxServer(const LinuxServer&) = delete;
-	LinuxServer& operator=(const LinuxServer&) = delete;
-
-	/// The settings file to use if the user didn't specify one.
-	static std::filesystem::path defaultConfigPath();
+	~AppServer() override;
+	AppServer(const AppServer&) = delete;
+	AppServer& operator=(const AppServer&) = delete;
 
 	/// <summary>
 	/// Runs the server until <c>stop</c>, SIGINT or SIGTERM.
@@ -82,7 +77,6 @@ public:
 
 private:
 	void startServer();
-	void initKeystrokes();
 	void onReceiveKeystroke(const Keystroke& keystroke) const;
 	void initDevices();
 	void shutdown();
@@ -99,6 +93,7 @@ private:
 	void onDeviceIdUpdated(const std::optional<std::wstring>& deviceId);
 	void startCapture(const std::wstring& deviceId);
 	void stopCapture();
+	void restartCapture();
 	void onClientsUpdate(std::forward_list<ClientInfo> clients);
 	void updatePeak();
 	void detail(const std::string& text) const;
@@ -106,8 +101,7 @@ private:
 	const std::optional<std::string> device_;
 	const Events events_;
 	boost::asio::io_context ioContext_;
-	std::shared_ptr<PulseContext> pulse_;
-	PulseDeviceEnumerator enumerator_;
+	std::unique_ptr<Platform> platform_;
 	boost::asio::signal_set signals_;
 	boost::asio::steady_timer peakTimer_;
 	std::unique_ptr<Settings> settings_;
@@ -118,6 +112,8 @@ private:
 	std::unique_ptr<Devices> devices_;
 	std::optional<std::wstring> captureDeviceId_;
 	std::set<std::string> clientAddresses_;
+	/// Nothing was selected at the start because playback devices couldn't be captured
+	bool selectPlaybackLater_ = false;
 	bool muted_ = false;
 	float lastPeak_ = 0.0f;
 };

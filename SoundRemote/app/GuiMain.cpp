@@ -14,9 +14,10 @@
 #include <wx/cmdline.h>
 #include <wx/msgdlg.h>
 
+#include "app/AppServer.h"
+#include "app/Platform.h"
 #include "common/Util.h"
 #include "network/NetUtil.h"
-#include "platform/linux/LinuxServer.h"
 #include "portable/IMessageBox.h"
 #include "ui/wx/MainWindow.h"
 
@@ -55,7 +56,7 @@ namespace {
 		void OnInitCmdLine(wxCmdLineParser& parser) override {
 			wxApp::OnInitCmdLine(parser);
 			parser.AddLongOption("config",
-				"settings file, by default ~/.config/soundremote/settings.ini");
+				wxString("settings file, by default ") + Platform::defaultConfigDescription());
 		}
 
 		bool OnCmdLineParsed(wxCmdLineParser& parser) override {
@@ -67,8 +68,8 @@ namespace {
 		bool OnInit() override {
 			if (!wxApp::OnInit()) { return false; }
 			try {
-				if (config_.empty()) { config_ = LinuxServer::defaultConfigPath(); }
-				server_ = std::make_unique<LinuxServer>(config_, std::nullopt, serverEvents());
+				if (config_.empty()) { config_ = Platform::defaultConfigPath(); }
+				server_ = std::make_unique<AppServer>(config_, std::nullopt, serverEvents());
 			} catch (const std::exception& e) {
 				wxMessageBox(wxString::FromUTF8(e.what()), "SoundRemote", wxOK | wxICON_ERROR);
 				return false;
@@ -96,8 +97,8 @@ namespace {
 
 	private:
 		// Called on the server thread, which only runs while the window exists
-		LinuxServer::Events serverEvents() {
-			LinuxServer::Events events;
+		AppServer::Events serverEvents() {
+			AppServer::Events events;
 			events.message = [this](const std::string& text) {
 				window_->CallAfter([this, text]() { window_->addActivity(text); });
 			};
@@ -146,7 +147,7 @@ namespace {
 		}
 
 		std::filesystem::path config_;
-		std::unique_ptr<LinuxServer> server_;
+		std::unique_ptr<AppServer> server_;
 		std::thread serverThread_;
 		MainWindow* window_ = nullptr;	// Owned by wxWidgets
 		std::unique_ptr<WindowMessageBox> messageBox_;
@@ -157,6 +158,7 @@ namespace {
 wxIMPLEMENT_APP_NO_MAIN(GuiApp);
 
 int main(int argc, char* argv[]) {
+#ifndef __APPLE__
 	const auto isSet = [](const char* name) {
 		const char* value = std::getenv(name);
 		return value && *value;
@@ -166,5 +168,6 @@ int main(int argc, char* argv[]) {
 			<< std::endl;
 		return EXIT_FAILURE;
 	}
+#endif
 	return wxEntry(argc, argv);
 }

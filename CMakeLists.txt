@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 
+# The oldest macOS version the programs work on. Keep it in sync with cmake/triplets.
+set(CMAKE_OSX_DEPLOYMENT_TARGET 12.0 CACHE STRING "Oldest supported macOS version")
+
 project(SoundRemote
 	VERSION 0.7.0
 	DESCRIPTION "SoundRemote server - streams system audio to paired SoundRemote clients"
@@ -19,6 +22,15 @@ include_directories("${CMAKE_CURRENT_SOURCE_DIR}/SoundRemote")
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 	set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)
+endif()
+
+if(APPLE)
+	enable_language(OBJCXX)
+	set(CMAKE_OBJCXX_STANDARD 20)
+	set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+	set(CMAKE_OBJCXX_EXTENSIONS OFF)
+	# Automatic reference counting
+	add_compile_options("$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
 endif()
 
 if(MSVC)
@@ -159,6 +171,47 @@ if(WIN32)
 else()
 	target_sources(soundremote_core PRIVATE SoundRemote/platform/UsKeyNames.cpp)
 
+	# Everything except for the user interface. The platform branches below add to it.
+	add_library(soundremote_app STATIC
+		SoundRemote/app/AppServer.cpp
+		SoundRemote/app/SnapshotDeviceEnumerator.cpp
+	)
+	target_link_libraries(soundremote_app PUBLIC soundremote_core)
+
+	# The terminal version, for computers without a desktop. Must not depend on GUI libraries.
+	add_executable(SoundRemote SoundRemote/app/TerminalMain.cpp)
+	target_link_libraries(SoundRemote PRIVATE soundremote_app)
+	install(TARGETS SoundRemote)
+
+	# Adds the version with a window.
+	function(add_gui)
+		# Icons are built into the program
+		set(ICONS_HEADER "#pragma once\n\nnamespace Icons {\n")
+		foreach(icon IN ITEMS "app:SoundRemote.png" "soundOn:sound_on.ico" "soundOff:sound_off.ico")
+			string(REPLACE ":" ";" icon "${icon}")
+			list(GET icon 0 name)
+			list(GET icon 1 file)
+			set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ICONS_DIR}/${file}")
+			file(READ "${ICONS_DIR}/${file}" bytes HEX)
+			string(REGEX REPLACE "(..)" "0x\\1," bytes "${bytes}")
+			string(APPEND ICONS_HEADER "inline constexpr unsigned char ${name}[] = {${bytes}};\n")
+		endforeach()
+		file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/icons.h"
+			CONTENT "${ICONS_HEADER}}\n" @ONLY)
+
+		add_executable(SoundRemote-gui
+			SoundRemote/app/GuiMain.cpp
+			SoundRemote/ui/wx/MainWindow.cpp
+		)
+		target_link_libraries(SoundRemote-gui PRIVATE soundremote_app)
+	endfunction()
+	set(ICONS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/SoundRemote/ui/resources/icons")
+
+	list(APPEND TEST_SOURCES
+		Tests/MacKeyMapTest.cpp
+		Tests/SnapshotDeviceEnumeratorTest.cpp
+	)
+
 	if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 		# From the distribution, not vcpkg: the client library has to match the sound server.
 		find_package(PkgConfig REQUIRED)
@@ -171,10 +224,9 @@ else()
 			message(STATUS "libei not found: only media and volume keys will work on Wayland")
 		endif()
 
-		# Everything except for the user interface
-		add_library(soundremote_linux STATIC
+		target_sources(soundremote_app PRIVATE
 			SoundRemote/platform/linux/DesktopMediaKeys.cpp
-			SoundRemote/platform/linux/LinuxServer.cpp
+			SoundRemote/platform/linux/LinuxPlatform.cpp
 			SoundRemote/platform/linux/MediaPlayers.cpp
 			SoundRemote/platform/linux/PulseAudioCapture.cpp
 			SoundRemote/platform/linux/PulseContext.cpp
@@ -183,27 +235,21 @@ else()
 			SoundRemote/platform/linux/SessionBus.cpp
 			SoundRemote/platform/linux/X11KeystrokeInjector.cpp
 		)
-		target_link_libraries(soundremote_linux PUBLIC
-			soundremote_core
+		target_link_libraries(soundremote_app PUBLIC
 			PkgConfig::PULSE
 			PkgConfig::XTEST
 			PkgConfig::DBUS
 		)
 		if(LIBEI_FOUND)
-			target_sources(soundremote_linux PRIVATE
+			target_sources(soundremote_app PRIVATE
 				SoundRemote/platform/linux/EiKeyboard.cpp
 				SoundRemote/platform/linux/PortalKeystrokeInjector.cpp
 				SoundRemote/platform/linux/RemoteDesktopPortal.cpp
 			)
-			target_link_libraries(soundremote_linux PUBLIC PkgConfig::LIBEI)
-			target_compile_definitions(soundremote_linux PRIVATE SOUNDREMOTE_HAS_LIBEI)
+			target_link_libraries(soundremote_app PUBLIC PkgConfig::LIBEI)
+			target_compile_definitions(soundremote_app PRIVATE SOUNDREMOTE_HAS_LIBEI)
 			list(APPEND TEST_SOURCES Tests/EiKeyboardTest.cpp)
 		endif()
-
-		# The terminal version, for computers without a desktop. Must not depend on GUI libraries.
-		add_executable(SoundRemote SoundRemote/platform/linux/LinuxMain.cpp)
-		target_link_libraries(SoundRemote PRIVATE soundremote_linux)
-		install(TARGETS SoundRemote)
 
 		# The version with a window. Optional, so that a server doesn't need wxWidgets to build.
 		# FindwxWidgets looks for wx-config only in CMAKE_FIND_ROOT_PATH, which the vcpkg toolchain
@@ -211,29 +257,11 @@ else()
 		find_program(wxWidgets_CONFIG_EXECUTABLE NAMES wx-config NO_CMAKE_FIND_ROOT_PATH)
 		find_package(wxWidgets 3.2 COMPONENTS core base)
 		if(wxWidgets_FOUND)
-			# Icons are built into the program
-			set(ICONS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/SoundRemote/ui/resources/icons")
-			set(ICONS_HEADER "#pragma once\n\nnamespace Icons {\n")
-			foreach(icon IN ITEMS "app:SoundRemote.png" "soundOn:sound_on.ico" "soundOff:sound_off.ico")
-				string(REPLACE ":" ";" icon "${icon}")
-				list(GET icon 0 name)
-				list(GET icon 1 file)
-				set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ICONS_DIR}/${file}")
-				file(READ "${ICONS_DIR}/${file}" bytes HEX)
-				string(REGEX REPLACE "(..)" "0x\\1," bytes "${bytes}")
-				string(APPEND ICONS_HEADER "inline constexpr unsigned char ${name}[] = {${bytes}};\n")
-			endforeach()
-			file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/icons.h"
-				CONTENT "${ICONS_HEADER}}\n" @ONLY)
-
-			add_executable(SoundRemote-gui
-				SoundRemote/platform/linux/LinuxGuiMain.cpp
-				SoundRemote/ui/wx/MainWindow.cpp
-			)
+			add_gui()
 			target_include_directories(SoundRemote-gui SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
 			target_compile_definitions(SoundRemote-gui PRIVATE ${wxWidgets_DEFINITIONS})
 			target_compile_options(SoundRemote-gui PRIVATE ${wxWidgets_CXX_FLAGS})
-			target_link_libraries(SoundRemote-gui PRIVATE soundremote_linux ${wxWidgets_LIBRARIES})
+			target_link_libraries(SoundRemote-gui PRIVATE ${wxWidgets_LIBRARIES})
 			install(TARGETS SoundRemote-gui)
 			install(FILES packaging/linux/SoundRemote-gui.desktop DESTINATION share/applications)
 			install(FILES "${ICONS_DIR}/SoundRemote.png"
@@ -247,11 +275,58 @@ else()
 			Tests/LinuxKeystrokeTest.cpp
 		)
 	else()
-		# macOS: only the shared code is built, audio capture is not implemented yet.
-		add_executable(SoundRemote
-			SoundRemote/platform/StubMain.cpp
+		target_sources(soundremote_app PRIVATE
+			SoundRemote/platform/macos/CoreAudioCapture.mm
+			SoundRemote/platform/macos/CoreAudioDeviceEnumerator.mm
+			SoundRemote/platform/macos/CoreAudioUtil.mm
+			SoundRemote/platform/macos/MacKeystrokeInjector.mm
+			SoundRemote/platform/macos/MacPlatform.mm
+			SoundRemote/platform/macos/ProcessTap.mm
 		)
-		target_link_libraries(SoundRemote PRIVATE soundremote_core)
+		target_link_libraries(soundremote_app PUBLIC
+			"-framework AppKit"
+			"-framework ApplicationServices"
+			"-framework AVFoundation"
+			"-framework Carbon"
+			"-framework CoreAudio"
+			"-framework Foundation"
+			"-framework IOKit"
+		)
+
+		set(MACOS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/packaging/macos")
+		foreach(program IN ITEMS app terminal)
+			set(BUNDLE_ID "io.github.soundremote.server.${program}")
+			configure_file("${MACOS_DIR}/Info.plist.in"
+				"${CMAKE_CURRENT_BINARY_DIR}/generated/Info-${program}.plist" @ONLY)
+		endforeach()
+
+		# The reasons for the permission requests have to be in the program itself, as it isn't in
+		# a bundle. Signing with "-" means without a certificate. It has to be done after linking.
+		target_link_options(SoundRemote PRIVATE
+			"LINKER:-sectcreate,__TEXT,__info_plist,${CMAKE_CURRENT_BINARY_DIR}/generated/Info-terminal.plist")
+		add_custom_command(TARGET SoundRemote POST_BUILD
+			COMMAND codesign --force --sign - "$<TARGET_FILE:SoundRemote>" VERBATIM)
+
+		# The version with a window, SoundRemote.app. wxWidgets comes from vcpkg and is linked
+		# statically, so the app works on computers without it.
+		find_package(wxWidgets CONFIG REQUIRED)
+		add_gui()
+		set(MACOS_ICON "${MACOS_DIR}/SoundRemote.icns")
+		target_sources(SoundRemote-gui PRIVATE "${MACOS_ICON}")
+		set_source_files_properties("${MACOS_ICON}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+		set_target_properties(SoundRemote-gui PROPERTIES
+			MACOSX_BUNDLE ON
+			MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_BINARY_DIR}/generated/Info-app.plist"
+			OUTPUT_NAME SoundRemote
+		)
+		target_link_libraries(SoundRemote-gui PRIVATE wx::core wx::base)
+		add_custom_command(TARGET SoundRemote-gui POST_BUILD
+			COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:SoundRemote-gui>" VERBATIM)
+		install(TARGETS SoundRemote-gui BUNDLE DESTINATION .)
+
+		list(APPEND TEST_SOURCES
+			Tests/CoreAudioTest.mm
+		)
 	endif()
 endif()
 
@@ -270,8 +345,8 @@ target_link_libraries(Tests PRIVATE
 	GTest::gmock_main
 )
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-	target_link_libraries(Tests PRIVATE soundremote_linux)
+if(NOT WIN32)
+	target_link_libraries(Tests PRIVATE soundremote_app)
 endif()
 
 add_test(NAME Tests COMMAND Tests)
