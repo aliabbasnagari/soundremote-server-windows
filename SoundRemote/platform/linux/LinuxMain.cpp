@@ -28,10 +28,17 @@
 #include "domain/Keystroke.h"
 #include "network/NetUtil.h"
 #include "network/Server.h"
+#include "platform/linux/DesktopMediaKeys.h"
 #include "platform/linux/DesktopSession.h"
+#include "platform/linux/MediaPlayers.h"
+#ifdef SOUNDREMOTE_HAS_LIBEI
+#include "platform/linux/PortalKeystrokeInjector.h"
+#endif
 #include "platform/linux/PulseAudioCapture.h"
 #include "platform/linux/PulseContext.h"
 #include "platform/linux/PulseDeviceEnumerator.h"
+#include "platform/linux/PulseVolume.h"
+#include "platform/linux/SessionBus.h"
 #include "platform/linux/X11KeystrokeInjector.h"
 #include "portable/AudioError.h"
 #include "portable/IKeystrokeInjector.h"
@@ -155,27 +162,47 @@ namespace {
 		}
 
 		void initKeystrokes() {
-			std::string problem;
-			switch (detectDesktopSession(std::getenv("XDG_SESSION_TYPE"),
-				std::getenv("WAYLAND_DISPLAY"), std::getenv("DISPLAY"))) {
-			case DesktopSession::x11: {
+			const auto session = detectDesktopSession(std::getenv("XDG_SESSION_TYPE"),
+				std::getenv("WAYLAND_DISPLAY"), std::getenv("DISPLAY"));
+			const auto report = [](const std::string& message) {
+				std::cout << message << std::endl;
+			};
+			if (session == DesktopSession::x11) {
 				auto injector = std::make_unique<X11KeystrokeInjector>();
 				if (injector->isAvailable()) {
 					keystrokeInjector_ = std::move(injector);
 					return;
 				}
-				problem = "couldn't connect to the X server";
-				break;
+				report("Couldn't connect to the X server.");
+			} else if (session == DesktopSession::none) {
+				report("There is no desktop session.");
 			}
-			case DesktopSession::wayland:
-				problem = "Wayland doesn't let apps press keys in other apps. Log in to an X11 (Xorg) "
-					"session to use them";
-				break;
-			case DesktopSession::none:
-				problem = "there is no desktop session";
-				break;
+
+			std::shared_ptr<SessionBus> bus;
+			try {
+				bus = std::make_shared<SessionBus>(ioContext_);
+			} catch (const std::runtime_error& e) {
+				report(std::string("Only volume keys work. ") + e.what());
 			}
-			std::cout << "Keyboard shortcuts are disabled: " << problem << '.' << std::endl;
+			std::unique_ptr<IKeystrokeInjector> otherKeys;
+			if (bus && session == DesktopSession::wayland) {
+#ifdef SOUNDREMOTE_HAS_LIBEI
+				otherKeys = std::make_unique<PortalKeystrokeInjector>(ioContext_, bus,
+					PortalKeystrokeInjector::TokenStorage{
+						[this]() { return settings_->getKeyboardPermissionToken(); },
+						[this](const std::string& token) {
+							settings_->setKeyboardPermissionToken(token);
+						}
+					}, report);
+#else
+				report("Only media and volume keys work: SoundRemote was built without libei.");
+#endif
+			} else if (bus) {
+				report("Only media and volume keys work.");
+			}
+			keystrokeInjector_ = std::make_unique<DesktopMediaKeys>(
+				std::make_unique<PulseVolume>(pulse_),
+				bus ? std::make_unique<MediaPlayers>(bus) : nullptr, std::move(otherKeys), report);
 		}
 
 		void onReceiveKeystroke(const Keystroke& keystroke) const {

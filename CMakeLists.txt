@@ -164,22 +164,52 @@ else()
 		find_package(PkgConfig REQUIRED)
 		pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
 		pkg_check_modules(XTEST REQUIRED IMPORTED_TARGET x11 xtst)
+		pkg_check_modules(DBUS REQUIRED IMPORTED_TARGET dbus-1)
+		# Keyboard shortcuts on Wayland. Optional: older distributions don't have libei.
+		pkg_check_modules(LIBEI IMPORTED_TARGET libei-1.0 xkbcommon)
+		if(NOT LIBEI_FOUND)
+			message(STATUS "libei not found: only media and volume keys will work on Wayland")
+		endif()
 
 		add_executable(SoundRemote
+			SoundRemote/platform/linux/DesktopMediaKeys.cpp
 			SoundRemote/platform/linux/LinuxMain.cpp
+			SoundRemote/platform/linux/MediaPlayers.cpp
 			SoundRemote/platform/linux/PulseAudioCapture.cpp
 			SoundRemote/platform/linux/PulseContext.cpp
 			SoundRemote/platform/linux/PulseDeviceEnumerator.cpp
+			SoundRemote/platform/linux/PulseVolume.cpp
+			SoundRemote/platform/linux/SessionBus.cpp
 			SoundRemote/platform/linux/X11KeystrokeInjector.cpp
 		)
 		target_link_libraries(SoundRemote PRIVATE
 			soundremote_core
 			PkgConfig::PULSE
 			PkgConfig::XTEST
+			PkgConfig::DBUS
 		)
+		if(LIBEI_FOUND)
+			target_sources(SoundRemote PRIVATE
+				SoundRemote/platform/linux/EiKeyboard.cpp
+				SoundRemote/platform/linux/PortalKeystrokeInjector.cpp
+				SoundRemote/platform/linux/RemoteDesktopPortal.cpp
+			)
+			target_link_libraries(SoundRemote PRIVATE PkgConfig::LIBEI)
+			target_compile_definitions(SoundRemote PRIVATE SOUNDREMOTE_HAS_LIBEI)
+			list(APPEND TEST_SOURCES
+				SoundRemote/platform/linux/EiKeyboard.cpp
+				Tests/EiKeyboardTest.cpp
+			)
+		endif()
 
 		list(APPEND TEST_SOURCES
+			SoundRemote/platform/linux/DesktopMediaKeys.cpp
+			SoundRemote/platform/linux/MediaPlayers.cpp
+			SoundRemote/platform/linux/PulseContext.cpp
+			SoundRemote/platform/linux/PulseVolume.cpp
+			SoundRemote/platform/linux/SessionBus.cpp
 			SoundRemote/platform/linux/X11KeystrokeInjector.cpp
+			Tests/DesktopMediaKeysTest.cpp
 			Tests/LinuxKeystrokeTest.cpp
 		)
 	else()
@@ -207,7 +237,10 @@ target_link_libraries(Tests PRIVATE
 )
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-	target_link_libraries(Tests PRIVATE PkgConfig::XTEST)
+	target_link_libraries(Tests PRIVATE PkgConfig::XTEST PkgConfig::DBUS PkgConfig::PULSE)
+	if(LIBEI_FOUND)
+		target_link_libraries(Tests PRIVATE PkgConfig::LIBEI)
+	endif()
 endif()
 
 add_test(NAME Tests COMMAND Tests)

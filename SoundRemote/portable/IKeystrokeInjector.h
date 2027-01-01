@@ -4,7 +4,7 @@ class Keystroke;
 
 /// <summary>
 /// Keyboard shortcut injection. One implementation per platform: SendInput on Windows,
-/// XTest on Linux, CGEvent on macOS.
+/// XTest or libei on Linux, CGEvent on macOS.
 /// </summary>
 struct IKeystrokeInjector {
 	virtual ~IKeystrokeInjector() = default;

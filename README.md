@@ -22,7 +22,8 @@ Additional prerequisites:
   - vcpkg, with the `VCPKG_ROOT` environment variable set to your vcpkg clone
   - Ninja (Linux/macOS)
   - Linux: `pkg-config` and the PulseAudio and XTest client libraries, e.g.
-    `sudo apt install pkg-config libpulse-dev libxtst-dev`
+    `sudo apt install pkg-config libpulse-dev libxtst-dev libdbus-1-dev libei-dev libxkbcommon-dev`.
+    `libei-dev` and `libxkbcommon-dev` are optional, they are for keyboard shortcuts on Wayland.
 
 ```sh
 cmake --preset linux-gcc       # or: windows-x64, linux-clang, macos
@@ -51,6 +52,14 @@ It prints the addresses to enter in the Android app. If the app can't connect, c
 firewall allows incoming UDP packets on the port shown at the start (15711 by default).
 Settings are stored in `~/.config/soundremote/settings.ini`.
 
-Keyboard shortcuts received from the client work in X11 (Xorg) sessions. They are disabled in
-Wayland sessions, which are the default in most current distributions: Wayland doesn't let apps
-press keys in other apps. The app says at the start if they are disabled.
+Keyboard shortcuts received from the client:
+
+- **X11 (Xorg) sessions:** all keys work.
+- **Wayland sessions** (the default in most current distributions): media and volume keys always
+  work. They control the running media player and the default playback device directly. For other
+  shortcuts the desktop asks for permission to control the keyboard when the first one arrives, so
+  allow it on the computer. If you let the desktop remember the choice, it won't ask again. This
+  needs GNOME 45 or newer, or a recent KDE Plasma 6. Other desktops, like Sway, only get media and
+  volume keys.
+
+The app says at the start if some of the keys don't work.

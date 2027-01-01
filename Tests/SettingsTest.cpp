@@ -105,6 +105,22 @@ TEST_F(SettingsTest, CheckUpdates_write_read) {
 	ASSERT_FALSE(settings.getCheckUpdates());
 }
 
+TEST_F(SettingsTest, KeyboardPermissionToken_default_value) {
+	const std::string iniFile = rootPath + "settings.ini";
+	Settings settings(iniFile);
+
+	ASSERT_EQ("", settings.getKeyboardPermissionToken());
+}
+
+TEST_F(SettingsTest, KeyboardPermissionToken_write_read) {
+	const std::string iniFile = rootPath + "settings.ini";
+	Settings(iniFile).setKeyboardPermissionToken("token");
+	EXPECT_EQ("token", Settings(iniFile).getKeyboardPermissionToken());
+
+	Settings(iniFile).setKeyboardPermissionToken("");
+	EXPECT_EQ("", Settings(iniFile).getKeyboardPermissionToken());
+}
+
 TEST_F(SettingsTest, CaptureDevice_default_value) {
 	const std::string iniFile = rootPath + "settings.ini";
 

@@ -28,6 +28,12 @@ public:
 	/// </summary>
 	/// <param name="deviceId">- device ID</param>
 	void setCaptureDevice(const std::wstring& deviceId);
+	/// <summary>
+	/// Token of the permission to control the keyboard that the user gave on a Linux Wayland
+	/// desktop. Empty if there is none.
+	/// </summary>
+	std::string getKeyboardPermissionToken() const;
+	void setKeyboardPermissionToken(const std::string& token);
 
 private:
 	std::string fileName_;

@@ -62,6 +62,7 @@ pulls in SSL libs) vs **libcurl** (ubiquitous, easy).
 - **(c)** Implement `uinput`-based injection (needs `input` group membership or root; works
   on Wayland but is a security/permissions hurdle).
 → **Your call: (a), (b), (c), or a combination (e.g. a + c)?**
+  *(Later replaced by the RemoteDesktop portal, see the status of Phase 4.)*
 
 **D8 — Key-protocol change & Android client compatibility.** The current protocol sends Windows
 VK codes. For cross-platform we must define a platform-independent key set. Options:
@@ -313,14 +314,22 @@ Order within phase: Windows first (preserve behavior), then Linux, then macOS.
 >   in the active keyboard layout, or by its place on a US keyboard if the layout doesn't have it
 >   (e.g. Latin letters on a Russian layout), which is also what Windows does. Numpad digits work
 >   regardless of Num Lock.
-> - Wayland (D7): disabled, with a message at the start. Detected by `XDG_SESSION_TYPE` and
->   `WAYLAND_DISPLAY`.
+> - Linux/Wayland (D7), detected by `XDG_SESSION_TYPE` and `WAYLAND_DISPLAY`: `DesktopMediaKeys`
+>   handles media keys with MPRIS (`MediaPlayers`) and volume keys through the sound server
+>   (`PulseVolume`), without permissions. `PortalKeystrokeInjector` handles the rest: it asks for
+>   permission with the RemoteDesktop portal (`RemoteDesktopPortal`) at the first shortcut and
+>   presses keys on a virtual keyboard with libei (`EiKeyboard`). The same key lookup as on X11,
+>   because libei provides the layouts. `NotifyKeyboardKeysym` of the portal isn't used: GNOME
+>   drops symbols that the active layout doesn't have, and presses numpad digits with Shift.
+> - libei is optional at build time. Without it, or without the portal (wlroots desktops), only
+>   media and volume keys work on Wayland. They also work without a desktop session.
 > - Step 1 (D8, abstract key enum) isn't done. Virtual-key codes stay on the wire, so the current
 >   Android client works unchanged.
 > - The X11 tests run on a virtual X server in CI and are skipped elsewhere by default.
 >
 > **Still to test by hand:** shortcuts from the Android app on Windows, and on Linux in an X11
-> session of a real desktop (media keys are handled by the desktop environment there).
+> session of a real desktop (media keys are handled by the desktop environment there), and on
+> GNOME and KDE Wayland desktops with their permission dialogs.
 
 Goal: keyboard shortcuts from Android clients injected on all platforms.
 
@@ -340,11 +349,12 @@ Goal: keyboard shortcuts from Android clients injected on all platforms.
    platform; make the mapping table data-driven (INI or code table) for easy extension.
 
 ### Deliverable
-- Keystroke feature works on Windows, Linux/X11, macOS; graceful degradation on Wayland.
+- Keystroke feature works on Windows, Linux (X11 and Wayland), macOS; graceful degradation on
+  Wayland desktops without the RemoteDesktop portal.
 
 ### Checkpoint
 - ✅ From Android: play/pause, volume ±, mute reach each platform.
-- ✅ Wayland session shows clear warning instead of silently failing.
+- ✅ Wayland session without keyboard access shows a clear message instead of silently failing.
 
 ---
 
@@ -457,7 +467,7 @@ Goal: shippable installers/artifacts per platform.
 | D4 | Resampler | soxr / libsamplerate / speexdsp | soxr | ✅ soxr |
 | D5 | HTTP client | Boost.Beast / libcurl | (either fine) | ✅ Boost.Beast |
 | D6 | macOS loopback | BlackHole / CoreAudio Taps (14.2+) / both | both | ✅ both |
-| D7 | Wayland keystrokes | disable+warn / require X11 / uinput | disable+warn | ✅ disable+warn |
+| D7 | Wayland keystrokes | disable+warn / require X11 / uinput | disable+warn | ✅ changed: media and volume directly, other keys through the RemoteDesktop portal; disable+warn without it |
 | D8 | Key protocol | new abstract enum (+Android work) / VK translation | new enum w/ versioning | ✅ new enum w/ versioning |
 
 **Also confirmed:**

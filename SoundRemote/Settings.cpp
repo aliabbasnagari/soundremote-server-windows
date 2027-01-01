@@ -14,6 +14,7 @@ namespace Setting {
 	constexpr auto clientPort{ "client_port" };
 	constexpr auto checkUpdates{ "check_updates" };
 	constexpr auto captureDevice{ "capture_device" };
+	constexpr auto keyboardPermissionToken{ "keyboard_permission_token" };
 }
 
 namespace DefaultValue {
@@ -64,6 +65,18 @@ void Settings::setCaptureDevice(const std::wstring& deviceId) {
 		return;
 	}
 	ini_->SetValue(Section::general, Setting::captureDevice, value.c_str());
+	ini_->SaveFile(fileName_.c_str());
+}
+
+std::string Settings::getKeyboardPermissionToken() const {
+	return ini_->GetValue(Section::general, Setting::keyboardPermissionToken, "");
+}
+
+void Settings::setKeyboardPermissionToken(const std::string& token) {
+	if (getKeyboardPermissionToken() == token) {
+		return;
+	}
+	ini_->SetValue(Section::general, Setting::keyboardPermissionToken, token.c_str());
 	ini_->SaveFile(fileName_.c_str());
 }
 
